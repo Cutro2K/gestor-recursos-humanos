@@ -97,7 +97,7 @@ class EvaluacionControllerTests {
 
     @AfterEach
     void limpiarBase() {
-        for (String tabla : List.of("modelo_opcion", "modelo_pregunta", "modelo_factor", "modelo_competencia",
+        for (String tabla : List.of("resultado_competencia", "modelo_opcion", "modelo_pregunta", "modelo_factor", "modelo_competencia",
                 "modelo_evaluacion", "cuestionario", "evaluacion", "pregunta_item_opcion", "pregunta", "item_opcion",
                 "opcion_respuesta", "puesto_competencia", "factor", "competencia", "puesto", "candidato", "consultor")) {
             jdbc.update("delete from " + tabla);
@@ -197,6 +197,59 @@ class EvaluacionControllerTests {
         assertThat(puestos.get(0).path("empresa").asString()).isEqualTo("Acme");
     }
 
+    @Test
+    void listaEvaluacionesYEmiteOrdenDeMerito() throws Exception {
+        HttpResponse<String> creada = post("", "{\"puestoId\":1,\"candidatoIds\":[10,20]}", token);
+        assertThat(creada.statusCode()).isEqualTo(201);
+        long evaluacionId = json.readTree(creada.body()).path("evaluacionId").asLong();
+
+        assertThat(get("", null).statusCode()).isEqualTo(401);
+        String tokenCandidato = emisorTokens.emitirAccess("10", "CANDIDATO", Instant.now().plusSeconds(300));
+        Consultor inactivo = consultorDAO.guardar(new Consultor(
+                null, "consultor_inactivo", "Luis", "Inactivo", "inactivo@capitalhumano.test", false,
+                LocalDateTime.of(2026, 4, 1, 9, 0)));
+        String tokenInactivo = emisorTokens.emitirAccess(
+                String.valueOf(inactivo.getId()), "CONSULTOR", Instant.now().plusSeconds(300));
+        assertThat(get("", tokenCandidato).statusCode()).isEqualTo(401);
+        assertThat(get("", tokenInactivo).statusCode()).isEqualTo(401);
+
+        HttpResponse<String> listado = get("", token);
+        assertThat(listado.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(listado.body())).hasSize(1);
+
+        assertThat(get("/" + evaluacionId + "/orden-merito", null).statusCode()).isEqualTo(401);
+        assertThat(get("/" + evaluacionId + "/orden-merito", tokenCandidato).statusCode()).isEqualTo(401);
+        assertThat(get("/" + evaluacionId + "/orden-merito", tokenInactivo).statusCode()).isEqualTo(401);
+        assertThat(get("/0/orden-merito", token).statusCode()).isEqualTo(400);
+        assertThat(get("/abc/orden-merito", token).statusCode()).isEqualTo(400);
+        assertThat(get("/9999/orden-merito", token).statusCode()).isEqualTo(404);
+
+        long modeloCompId = jdbc.queryForObject(
+                "select mc.id from modelo_competencia mc join modelo_evaluacion me on mc.modelo_evaluacion_id = me.id where me.evaluacion_id = ?",
+                Long.class, evaluacionId);
+        long cuestionarioPerez = jdbc.queryForObject(
+                "select id from cuestionario where evaluacion_id = ? and candidato_id = 10",
+                Long.class, evaluacionId);
+        long cuestionarioLopez = jdbc.queryForObject(
+                "select id from cuestionario where evaluacion_id = ? and candidato_id = 20",
+                Long.class, evaluacionId);
+
+        jdbc.update("update cuestionario set estado = 'COMPLETO', puntaje_total = 8.50 where id = ?", cuestionarioPerez);
+        jdbc.update("update cuestionario set estado = 'COMPLETO', puntaje_total = 5.00 where id = ?", cuestionarioLopez);
+        jdbc.update("insert into resultado_competencia (cuestionario_id, modelo_competencia_id, puntaje_obtenido) values (?, ?, 8.50), (?, ?, 5.00)",
+                cuestionarioPerez, modeloCompId, cuestionarioLopez, modeloCompId);
+
+        HttpResponse<String> respuesta = get("/" + evaluacionId + "/orden-merito", token);
+        assertThat(respuesta.statusCode()).isEqualTo(200);
+        JsonNode orden = json.readTree(respuesta.body());
+        assertThat(orden.path("puestoNombre").asString()).isEqualTo("Desarrollador Java Senior");
+        assertThat(orden.path("cumplenMinimos")).hasSize(1);
+        assertThat(orden.path("cumplenMinimos").get(0).path("apellido").asString()).isEqualTo("Pérez");
+        assertThat(orden.path("cumplenMinimos").get(0).path("posicion").asInt()).isEqualTo(1);
+        assertThat(orden.path("noCumplenMinimos")).hasSize(1);
+        assertThat(orden.path("noCumplenMinimos").get(0).path("apellido").asString()).isEqualTo("López");
+    }
+
     // ---------------------------------------------------------------------------------------
 
     private void insertarPregunta(long id, long factorId, String ponderacionVerdadero, String ponderacionFalso) {
@@ -232,7 +285,11 @@ class EvaluacionControllerTests {
     }
 
     private HttpResponse<String> get(String sufijo) throws Exception {
-        return CLIENTE.send(request(sufijo, null).header("Accept", "application/json").GET().build(),
+        return get(sufijo, null);
+    }
+
+    private HttpResponse<String> get(String sufijo, String accessToken) throws Exception {
+        return CLIENTE.send(request(sufijo, accessToken).header("Accept", "application/json").GET().build(),
                 HttpResponse.BodyHandlers.ofString());
     }
 
