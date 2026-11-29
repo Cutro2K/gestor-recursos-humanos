@@ -36,6 +36,64 @@ export type EvaluacionResultado = {
   credenciales: CredencialCuestionario[];
 };
 
+export type EvaluacionResumen = {
+  evaluacionId: number;
+  puestoId: number;
+  puestoCodigo: string;
+  puestoNombre: string;
+  empresa: string;
+  fechaCreacion: string;
+  cantidadCandidatos: number;
+  cantidadCompletos: number;
+};
+
+export type CompetenciaMinima = {
+  modeloCompetenciaId: number;
+  codigo: string;
+  nombre: string;
+  ponderacionMinima: number;
+};
+
+export type PuntajeCompetencia = {
+  modeloCompetenciaId: number;
+  codigo: string;
+  nombre: string;
+  ponderacionMinima: number;
+  puntajeObtenido: number | null;
+  aprobada: boolean;
+};
+
+export type LineaOrdenMerito = {
+  posicion: number | null;
+  candidatoId: number;
+  tipoDocumento: string;
+  nroDocumento: string;
+  apellido: string;
+  nombre: string;
+  puntajeObtenido: number | null;
+  estado: "ACTIVO" | "EN_PROCESO" | "COMPLETO" | "INCOMPLETO" | "SIN_CONTESTAR";
+  cumpleMinimos: boolean;
+  fechaInicio: string | null;
+  fechaFin: string | null;
+  ultimoIngreso: string | null;
+  cantidadAccesos: number;
+  competencias: PuntajeCompetencia[];
+};
+
+export type OrdenMerito = {
+  evaluacionId: number;
+  puestoId: number;
+  puestoCodigo: string;
+  puestoNombre: string;
+  empresa: string;
+  fechaEvaluacion: string;
+  fechaEmision: string;
+  competenciasRequeridas: CompetenciaMinima[];
+  cumplenMinimos: LineaOrdenMerito[];
+  noCumplenMinimos: LineaOrdenMerito[];
+  candidatos: LineaOrdenMerito[];
+};
+
 export async function listarPuestos(signal?: AbortSignal): Promise<Puesto[]> {
   return (await apiRequest<Puesto[]>("evaluaciones/puestos", { signal })) ?? [];
 }
@@ -97,4 +155,19 @@ export async function descargarClavesExcel(evaluacionId: number, signal?: AbortS
     throw new ApiError(message, response.status);
   }
   return response.blob();
+}
+
+export async function listarEvaluaciones(signal?: AbortSignal): Promise<EvaluacionResumen[]> {
+  return (await apiRequest<EvaluacionResumen[]>("evaluaciones", { signal })) ?? [];
+}
+
+export async function obtenerOrdenMerito(
+  evaluacionId: number,
+  signal?: AbortSignal,
+): Promise<OrdenMerito> {
+  const resultado = await apiRequest<OrdenMerito>(`evaluaciones/${evaluacionId}/orden-merito`, {
+    signal,
+  });
+  if (!resultado) throw new Error("No recibimos el orden de mérito.");
+  return resultado;
 }
