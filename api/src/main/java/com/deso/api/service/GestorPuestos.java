@@ -108,6 +108,21 @@ public class GestorPuestos {
                 .toList();
     }
 
+    /**
+     * Obtiene un puesto activo por su identificador, con sus competencias requeridas.
+     *
+     * @throws RecursoNoEncontradoException Si el puesto no existe o está eliminado.
+     */
+    @Transactional(readOnly = true)
+    public PuestoDetalleDTO buscarPorId(Long id) {
+        if (id == null) {
+            throw new IllegalArgumentException("El ID del puesto no puede ser nulo.");
+        }
+        return puestoDAO.buscarPorId(id)
+                .map(this::mapearADTO)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No se encontró el puesto con ID " + id + "."));
+    }
+
     private PuestoDetalleDTO mapearADTO(Puesto entidad) {
         List<CompetenciaRequeridaDTO> competencias = entidad.getCompetencias().stream()
                 .map(requerida -> CompetenciaRequeridaDTO.builder()

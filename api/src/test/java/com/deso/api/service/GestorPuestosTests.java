@@ -140,6 +140,17 @@ class GestorPuestosTests {
         });
     }
 
+    @Test
+    void buscarPorIdDevuelveElPuestoOFallaSiNoExiste() {
+        PuestoDetalleDTO creado = gestor.darDeAlta(puesto("PUE-01", "Desarrollador", requerida(2L, "8")));
+
+        assertThat(gestor.buscarPorId(creado.getId()).getCodigo()).isEqualTo("PUE-01");
+        assertThatThrownBy(() -> gestor.buscarPorId(99L))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessageContaining("99");
+        assertThatThrownBy(() -> gestor.buscarPorId(null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     private static PuestoDetalleDTO puesto(String codigo, String nombre, CompetenciaRequeridaDTO... competencias) {
         return PuestoDetalleDTO.builder()
                 .codigo(codigo)
