@@ -209,10 +209,7 @@ public class GlobalExceptionHandler {
             RecursoDuplicadoException ex, HttpServletRequest request) {
         log.warn("Conflicto de recurso duplicado en {}: {}", request.getRequestURI(), ex.getMessage());
 
-        Map<String, String> errores = null;
-        if (ex.getCampo() != null && !ex.getCampo().isBlank()) {
-            errores = Map.of(ex.getCampo(), ex.getMessage());
-        }
+        Map<String, String> errores = ex.getErrores().isEmpty() ? null : ex.getErrores();
 
         ErrorResponseDTO respuesta = new ErrorResponseDTO(
                 LocalDateTime.now(),
