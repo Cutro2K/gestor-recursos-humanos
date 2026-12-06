@@ -7,11 +7,14 @@ import com.deso.api.model.entity.PreguntaItemOpcion;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
+@Transactional(readOnly = true)
 public class PreguntaPostgreSQLDAO implements PreguntaDAO {
 
     @PersistenceContext
@@ -35,8 +38,6 @@ public class PreguntaPostgreSQLDAO implements PreguntaDAO {
                 .setParameter("competenciaIds", competenciaIds)
                 .getResultList();
 
-        // Los ítems se traen aparte, una fila por opción: varias preguntas comparten la misma
-        // opción de respuesta y traerlos en la consulta anterior los repetía en la colección.
         List<Long> opcionIds = preguntas.stream().map(p -> p.getOpcionRespuesta().getId()).distinct().toList();
         if (!opcionIds.isEmpty()) {
             entityManager.createQuery(
@@ -58,5 +59,99 @@ public class PreguntaPostgreSQLDAO implements PreguntaDAO {
                 PreguntaItemOpcion.class)
                 .setParameter("preguntaIds", preguntaIds)
                 .getResultList();
+    }
+
+    @Override
+    public Optional<Pregunta> buscarPorId(Long id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        return entityManager.createQuery("""
+                SELECT p FROM Pregunta p
+                JOIN FETCH p.factor f
+                JOIN FETCH f.competencia c
+                JOIN FETCH p.opcionRespuesta o
+                WHERE p.id = :id
+                """, Pregunta.class)
+                .setParameter("id", id)
+                .getResultList()
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public boolean existePorFactorYNombre(Long factorId, String nombre) {
+        if (factorId == null || nombre == null || nombre.isBlank()) {
+            return false;
+        }
+        Long count = entityManager.createQuery("""
+                SELECT COUNT(p) FROM Pregunta p
+                WHERE p.factor.id = :factorId
+                  AND lower(p.nombre) = lower(:nombre)
+                """, Long.class)
+                .setParameter("factorId", factorId)
+                .setParameter("nombre", nombre.strip())
+                .getSingleResult();
+        return count > 0;
+    }
+
+    @Override
+    public boolean existePorFactorYEnunciado(Long factorId, String enunciado) {
+        if (factorId == null || enunciado == null || enunciado.isBlank()) {
+            return false;
+        }
+        Long count = entityManager.createQuery("""
+                SELECT COUNT(p) FROM Pregunta p
+                WHERE p.factor.id = :factorId
+                  AND lower(p.enunciado) = lower(:enunciado)
+                """, Long.class)
+                .setParameter("factorId", factorId)
+                .setParameter("enunciado", enunciado.strip())
+                .getSingleResult();
+        return count > 0;
+    }
+
+    @Override
+    @Transactional
+    public Pregunta guardar(Pregunta pregunta) {
+        if (pregunta.getId() == null) {
+            entityManager.persist(pregunta);
+            return pregunta;
+        }
+        return entityManager.merge(pregunta);
+    }
+
+    @Override
+    @Transactional
+    public void eliminarPonderacionesPorPregunta(Long preguntaId) {
+        if (preguntaId == null) {
+            return;
+        }
+        entityManager.createQuery("DELETE FROM PreguntaItemOpcion pio WHERE pio.id.preguntaId = :preguntaId")
+                .setParameter("preguntaId", preguntaId)
+                .executeUpdate();
+        entityManager.flush();
+    }
+
+    @Override
+    @Transactional
+    public void guardarPonderaciones(List<PreguntaItemOpcion> ponderaciones) {
+        for (PreguntaItemOpcion pio : ponderaciones) {
+            entityManager.persist(pio);
+        }
+        entityManager.flush();
+    }
+
+    @Override
+    @Transactional
+    public void eliminarLogicamente(Long id) {
+        if (id == null) {
+            return;
+        }
+        Pregunta pregunta = entityManager.find(Pregunta.class, id);
+        if (pregunta != null) {
+            pregunta.setEliminada(true);
+            pregunta.setActiva(false);
+        }
     }
 }
