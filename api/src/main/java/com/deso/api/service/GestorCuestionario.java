@@ -14,6 +14,7 @@ import com.deso.api.model.entity.BloqueCuestionario;
 import com.deso.api.model.entity.Cuestionario;
 import com.deso.api.model.entity.Factor;
 import com.deso.api.model.entity.ModeloCompetencia;
+import com.deso.api.model.entity.ModeloEvaluacion;
 import com.deso.api.model.entity.ModeloFactor;
 import com.deso.api.model.entity.ModeloOpcion;
 import com.deso.api.model.entity.ModeloPregunta;
@@ -92,8 +93,9 @@ public class GestorCuestionario {
             return mapear(cuestionario, null);
         }
 
+        ModeloEvaluacion modelo = cuestionario.getEvaluacion().getModelo();
         List<ModeloPregunta> elegidas = new ArrayList<>();
-        for (ModeloCompetencia competencia : cuestionario.getEvaluacion().getModelo().getCompetencias()) {
+        for (ModeloCompetencia competencia : modelo == null ? List.<ModeloCompetencia>of() : modelo.getCompetencias()) {
             for (ModeloFactor factor : competencia.getFactores()) {
                 List<ModeloPregunta> universo = new ArrayList<>(factor.getPreguntas());
                 Collections.shuffle(universo, random);

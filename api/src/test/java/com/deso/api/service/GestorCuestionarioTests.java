@@ -270,6 +270,14 @@ class GestorCuestionarioTests {
     }
 
     @Test
+    void unaEvaluacionSinModeloCongeladoNoSePuedeIniciar() {
+        cuestionario.getEvaluacion().setModelo(null);
+
+        assertThatThrownBy(() -> gestor(AHORA).iniciarCuestionario(1L)).isInstanceOf(ReglaNegocioException.class);
+        assertThat(cuestionario.getEstado()).isEqualTo(EstadoCuestionario.ACTIVO);
+    }
+
+    @Test
     void unCuestionarioInexistenteResponde404() {
         assertThatThrownBy(() -> gestor(AHORA).obtenerActivo(99L)).isInstanceOf(RecursoNoEncontradoException.class);
     }
