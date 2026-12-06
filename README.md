@@ -338,7 +338,11 @@ A continuación se listan los Casos de Uso implementados y sus respectivos endpo
 | **CU 24:** Gestionar opciones de respuestas | `GET` | `/api/opciones-respuesta` | Lista las opciones de respuesta disponibles. |
 | **CU 29:** Dar de alta opción de respuesta | `POST` | `/api/opciones-respuesta` | Crea un nuevo conjunto de opciones de respuesta. |
 | **CU 25:** Evaluar candidatos | `POST` | `/api/evaluaciones` | Inicia la evaluación y genera cuestionarios para candidatos. |
-| **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/respuestas` | Registra las respuestas de un candidato en su cuestionario. |
+| **CU 26:** Completar cuestionario | `GET` | `/api/cuestionarios/actual` | Estado e instrucciones del cuestionario del candidato en sesión (aplica los plazos). |
+| **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/iniciar` | Acepta las instrucciones, sortea las preguntas y arma los bloques. |
+| **CU 26:** Completar cuestionario | `GET` | `/api/cuestionarios/{id}/bloque-actual` | Devuelve el bloque pendiente del cuestionario. |
+| **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/bloque` | Guarda las respuestas del bloque; si es el último, calcula los puntajes. |
+| **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/finalizar` | Finaliza el cuestionario cuando no quedan bloques (idempotente). |
 | **CU 28:** Emitir orden de mérito | `GET` | `/api/evaluaciones/{puestoId}/orden-merito` | Calcula y emite el orden de mérito de los candidatos evaluados. |
 
 *(Nota: Las rutas exactas de los endpoints se irán actualizando a medida que se completen los controladores de cada Caso de Uso).*
