@@ -1,0 +1,231 @@
+package com.deso.api.service;
+
+import com.deso.api.dao.AuditoriaDAO;
+import com.deso.api.dao.ConsultorDAO;
+import com.deso.api.dao.OpcionRespuestaDAO;
+import com.deso.api.dao.PreguntaDAO;
+import com.deso.api.dto.PonderacionItemDTO;
+import com.deso.api.dto.PreguntaDTO;
+import com.deso.api.exception.CredencialesInvalidasException;
+import com.deso.api.exception.RecursoActualmenteEliminadoException;
+import com.deso.api.exception.RecursoDuplicadoException;
+import com.deso.api.exception.RecursoNoEncontradoException;
+import com.deso.api.model.entity.Competencia;
+import com.deso.api.model.entity.Consultor;
+import com.deso.api.model.entity.Factor;
+import com.deso.api.model.entity.ItemOpcion;
+import com.deso.api.model.entity.OpcionRespuesta;
+import com.deso.api.model.entity.Pregunta;
+import com.deso.api.model.entity.PreguntaItemOpcion;
+import com.deso.api.model.entity.PreguntaItemOpcionId;
+import com.deso.api.model.entity.RegistroAuditoria;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class GestorPreguntasTests {
+
+    @Mock
+    private PreguntaDAO preguntaDAO;
+
+    @Mock
+    private OpcionRespuestaDAO opcionRespuestaDAO;
+
+    @Mock
+    private ConsultorDAO consultorDAO;
+
+    @Mock
+    private AuditoriaDAO auditoriaDAO;
+
+    @InjectMocks
+    private GestorPreguntas gestorPreguntas;
+
+    private Pregunta preguntaBase;
+    private OpcionRespuesta opcionBase;
+    private ItemOpcion item1;
+    private ItemOpcion item2;
+
+    @BeforeEach
+    void setUp() {
+        Competencia competencia = new Competencia();
+        competencia.setId(1L);
+        competencia.setNombre("LIDERAZGO");
+
+        Factor factor = new Factor();
+        factor.setId(2L);
+        factor.setCompetencia(competencia);
+        factor.setNombre("COMUNICACION");
+
+        opcionBase = new OpcionRespuesta();
+        opcionBase.setId(3L);
+        opcionBase.setNombre("ESCALA BINARIA");
+        opcionBase.setEliminada(false);
+
+        item1 = new ItemOpcion();
+        item1.setId(10L);
+        item1.setOrden(1);
+        item1.setDescripcion("SI");
+        item1.setOpcionRespuesta(opcionBase);
+
+        item2 = new ItemOpcion();
+        item2.setId(11L);
+        item2.setOrden(2);
+        item2.setDescripcion("NO");
+        item2.setOpcionRespuesta(opcionBase);
+
+        opcionBase.setItems(List.of(item1, item2));
+
+        preguntaBase = new Pregunta();
+        preguntaBase.setId(100L);
+        preguntaBase.setFactor(factor);
+        preguntaBase.setOpcionRespuesta(opcionBase);
+        preguntaBase.setNombre("PREG 1");
+        preguntaBase.setEnunciado("ENUNCIADO ORIGINAL");
+        preguntaBase.setDescripcion("DESC ORIGINAL");
+        preguntaBase.setActiva(true);
+        preguntaBase.setEliminada(false);
+    }
+
+    @Test
+    void buscarPorId_existenteActiva_devuelveDTOConPonderaciones() {
+        PreguntaItemOpcion pio1 = new PreguntaItemOpcion(
+                new PreguntaItemOpcionId(100L, 10L), preguntaBase, item1, new BigDecimal("7.00"));
+        PreguntaItemOpcion pio2 = new PreguntaItemOpcion(
+                new PreguntaItemOpcionId(100L, 11L), preguntaBase, item2, new BigDecimal("3.00"));
+
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+        when(preguntaDAO.buscarPonderaciones(List.of(100L))).thenReturn(List.of(pio1, pio2));
+
+        PreguntaDTO resultado = gestorPreguntas.buscarPorId(100L);
+
+        assertEquals(100L, resultado.getId());
+        assertEquals("PREG 1", resultado.getNombre());
+        assertEquals(2, resultado.getPonderaciones().size());
+    }
+
+    @Test
+    void buscarPorId_inexistente_lanzaRecursoNoEncontrado() {
+        when(preguntaDAO.buscarPorId(999L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNoEncontradoException.class, () -> gestorPreguntas.buscarPorId(999L));
+    }
+
+    @Test
+    void buscarPorId_eliminada_lanzaRecursoActualmenteEliminado() {
+        preguntaBase.setEliminada(true);
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+
+        assertThrows(RecursoActualmenteEliminadoException.class, () -> gestorPreguntas.buscarPorId(100L));
+    }
+
+    @Test
+    void actualizar_datosValidos_guardaEnMayusculasYReemplazaPonderaciones() {
+        PreguntaDTO dto = crearDtoValido();
+
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+        when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PreguntaDTO resultado = gestorPreguntas.actualizar(dto);
+
+        assertEquals("PREG ACTUALIZADA", resultado.getNombre());
+        assertEquals("NUEVO ENUNCIADO", resultado.getEnunciado());
+        assertEquals("NUEVA DESC", resultado.getDescripcion());
+        verify(preguntaDAO).eliminarPonderacionesPorPregunta(100L);
+        verify(preguntaDAO).guardarPonderaciones(anyList());
+    }
+
+    @Test
+    void actualizar_nombreDuplicadoEnFactor_lanzaRecursoDuplicado() {
+        PreguntaDTO dto = crearDtoValido();
+
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(true);
+
+        assertThrows(RecursoDuplicadoException.class, () -> gestorPreguntas.actualizar(dto));
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void actualizar_ponderacionesNoSumanDiez_lanzaIllegalArgument() {
+        PreguntaDTO dto = crearDtoValido();
+        dto.setPonderaciones(List.of(
+                new PonderacionItemDTO(10L, new BigDecimal("5.00")),
+                new PonderacionItemDTO(11L, new BigDecimal("3.00"))
+        ));
+
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+
+        assertThrows(IllegalArgumentException.class, () -> gestorPreguntas.actualizar(dto));
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void eliminarLogicamente_consultorActivo_marcaBajaYRegistraAuditoria() {
+        Consultor consultor = new Consultor();
+        consultor.setId(5L);
+        consultor.setActivo(true);
+
+        when(consultorDAO.buscarPorId(5L)).thenReturn(Optional.of(consultor));
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+
+        gestorPreguntas.eliminarLogicamente(100L, 5L);
+
+        verify(preguntaDAO).eliminarLogicamente(100L);
+
+        ArgumentCaptor<RegistroAuditoria> captor = ArgumentCaptor.forClass(RegistroAuditoria.class);
+        verify(auditoriaDAO).guardar(captor.capture());
+        assertEquals("BAJA", captor.getValue().getAccion());
+        assertEquals("PREGUNTA", captor.getValue().getEntidad());
+        assertEquals(100L, captor.getValue().getEntidadId());
+        assertEquals(consultor, captor.getValue().getConsultor());
+    }
+
+    @Test
+    void eliminarLogicamente_consultorInvalido_lanzaCredencialesInvalidas() {
+        when(consultorDAO.buscarPorId(99L)).thenReturn(Optional.empty());
+
+        assertThrows(CredencialesInvalidasException.class, () -> gestorPreguntas.eliminarLogicamente(100L, 99L));
+        verify(preguntaDAO, never()).eliminarLogicamente(any());
+        verify(auditoriaDAO, never()).guardar(any());
+    }
+
+    private PreguntaDTO crearDtoValido() {
+        return new PreguntaDTO(
+                100L,
+                1L,
+                2L,
+                3L,
+                "preg actualizada",
+                "nuevo enunciado",
+                "nueva desc",
+                true,
+                List.of(
+                        new PonderacionItemDTO(10L, new BigDecimal("6.00")),
+                        new PonderacionItemDTO(11L, new BigDecimal("4.00"))
+                )
+        );
+    }
+}

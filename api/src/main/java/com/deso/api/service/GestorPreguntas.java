@@ -201,4 +201,10 @@ public class GestorPreguntas {
                 itemsDTO
         );
     }
+
+    public PreguntaDTO buscarPorId(Long id) {
+    Pregunta pregunta = obtenerActivaPorId(id);
+    List<PreguntaItemOpcion> ponderaciones = preguntaDAO.buscarPonderaciones(List.of(pregunta.getId()));
+    return mapearADTO(pregunta, ponderaciones);
+}
 }
