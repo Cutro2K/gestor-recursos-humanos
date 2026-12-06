@@ -42,5 +42,10 @@ public class BloqueCuestionario {
 
     // Relación One-to-Many: Un bloque contiene un conjunto de preguntas asignadas
     @OneToMany(mappedBy = "bloqueCuestionario", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orden ASC")
     private List<PreguntaCuestionario> preguntas = new ArrayList<>();
+
+    public boolean estaCompleto() {
+        return Boolean.TRUE.equals(completado);
+    }
 }

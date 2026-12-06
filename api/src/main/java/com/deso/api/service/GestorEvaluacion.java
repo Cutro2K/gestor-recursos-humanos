@@ -77,7 +77,7 @@ import java.util.stream.Collectors;
 public class GestorEvaluacion {
 
     /** Preguntas que el CU 26 sortea por factor: un factor con menos no puede evaluarse. */
-    static final int PREGUNTAS_POR_FACTOR = 2;
+    static final int PREGUNTAS_POR_FACTOR = Factor.PREGUNTAS_POR_FACTOR;
 
     static final String TIPO_MIME_XLS = "application/vnd.ms-excel";
 
