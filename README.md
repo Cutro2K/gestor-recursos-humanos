@@ -176,7 +176,7 @@ cd api
    ```
 
    Además de Next.js, React y Tailwind CSS, el frontend usa `react-ui-lib`
-   (componentes de interfaz, instalada desde `react-ui-lib-0.1.1.tgz`) y
+   (componentes de interfaz, instalada desde `react-ui-lib-0.1.2.tgz`) y
    [`motion`](https://motion.dev) (animaciones; es la continuación de framer-motion
    y se importa desde `motion/react`). `react-ui-lib` también depende de `motion`:
    mantené ambas en la misma versión para que npm instale una sola copia.
@@ -268,7 +268,7 @@ validación real de credenciales la hace el backend.
 
 ### Componentes de interfaz (ReactUILib)
 
-El frontend instala `react-ui-lib` desde `frontend/react-ui-lib-0.1.1.tgz`;
+El frontend instala `react-ui-lib` desde `frontend/react-ui-lib-0.1.2.tgz`;
 `npm install` dentro de `frontend/` también instala sus dependencias. El archivo
 `.tgz` debe acompañar al proyecto para que la instalación funcione en otras máquinas.
 
@@ -328,6 +328,8 @@ A continuación se listan los Casos de Uso implementados y sus respectivos endpo
 | **CU 06:** Previsualizar candidatos | `POST` | `/api/candidatos/previsualizar` | Recibe el CSV multipart y clasifica las filas sin guardar cambios. |
 | **CU 06:** Importar candidatos | `POST` | `/api/candidatos/importar` | Confirma el CSV multipart, importa filas válidas e informa rechazos. |
 | **CU 25:** Listar candidatos | `GET` | `/api/candidatos` | Lista candidatos activos con filtros y paginación por cursor. |
+| **CU 08 / CU 09:** Listar puestos | `GET` | `/api/puestos` | Lista puestos activos con sus competencias y filtros opcionales. |
+| **CU 09:** Consultar puesto | `GET` | `/api/puestos/{id}` | Obtiene el detalle de un puesto activo con sus competencias. |
 | **CU 09:** Dar de alta puesto | `POST` | `/api/puestos` | Registra un nuevo puesto con sus características. |
 | **CU 13:** Dar de alta competencia | `POST` | `/api/competencias` | Registra una nueva competencia. |
 | **CU 17:** Dar de alta factor | `POST` | `/api/factores` | Registra un nuevo factor asociado a una competencia. |
