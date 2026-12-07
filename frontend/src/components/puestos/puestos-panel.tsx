@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { listarPuestosCatalogo } from "@/service/puestos";
 import type { FiltrosPuestos, Puesto } from "@/service/puestos";
-import { LIMITES_PUESTO } from "./puesto-validation";
+import { LIMITES_PUESTO, formatearPonderacion } from "./puesto-validation";
 import styles from "./puestos.module.css";
 
 type Criterio = keyof FiltrosPuestos;
@@ -184,7 +184,7 @@ export function PuestosPanel() {
           )}
         </Surface>
       ) : (
-        <div className={styles.tableScroll} aria-busy={cargando}>
+        <div className={styles.tableScroll} data-cargando={cargando} aria-busy={cargando}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -206,7 +206,7 @@ export function PuestosPanel() {
                     <div className={styles.competenciasLista}>
                       {puesto.competencias.map((comp) => (
                         <span key={comp.competenciaId} className={styles.chip}>
-                          {comp.nombre} · {comp.ponderacionMinima}
+                          {comp.nombre} · {formatearPonderacion(comp.ponderacionMinima)}
                         </span>
                       ))}
                     </div>

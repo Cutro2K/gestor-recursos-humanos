@@ -51,8 +51,10 @@ test("parsea ponderaciones con coma o punto y hasta 2 decimales", () => {
   assert.equal(parsearPonderacion(" 6,5 "), 6.5);
   assert.equal(parsearPonderacion("9.75"), 9.75);
   assert.equal(parsearPonderacion("12"), 12);
+  assert.equal(parsearPonderacion("-1"), -1);
+  assert.equal(parsearPonderacion("-0,5"), -0.5);
   assert.equal(parsearPonderacion("1.234"), null);
-  assert.equal(parsearPonderacion("-1"), null);
+  assert.equal(parsearPonderacion("-1.234"), null);
   assert.equal(parsearPonderacion("abc"), null);
 });
 
@@ -73,7 +75,8 @@ test("agregar rechaza una competencia repetida", () => {
 test("agregar rechaza ponderaciones fuera de rango y acepta los extremos", () => {
   assert.match(validarCompetenciaNueva("3", "10.5", agregadas).ponderacion, /fuera de rango/i);
   assert.match(validarCompetenciaNueva("3", "11", agregadas).ponderacion, /fuera de rango/i);
-  assert.match(validarCompetenciaNueva("3", "-2", agregadas).ponderacion, /número/);
+  assert.match(validarCompetenciaNueva("3", "-2", agregadas).ponderacion, /fuera de rango/i);
+  assert.match(validarCompetenciaNueva("3", "5.125", agregadas).ponderacion, /número/);
   assert.ok(sinErrores(validarCompetenciaNueva("3", "0", agregadas)));
   assert.ok(sinErrores(validarCompetenciaNueva("3", "10", agregadas)));
 });

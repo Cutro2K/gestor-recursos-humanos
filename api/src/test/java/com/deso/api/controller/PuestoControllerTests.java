@@ -123,6 +123,21 @@ class PuestoControllerTests {
         assertThat(fueraDeRango.statusCode()).isEqualTo(400);
         assertThat(json.readTree(fueraDeRango.body()).path("erroresValidacion")
                 .path("competencias[0].ponderacionMinima").asString()).contains("entre 0 y 10");
+
+        HttpResponse<String> fueraDeRangoTresDigitos = post(puesto("PUE-01", "Desarrollador", competencia(javaId, "100")));
+        assertThat(fueraDeRangoTresDigitos.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(fueraDeRangoTresDigitos.body()).path("erroresValidacion")
+                .path("competencias[0].ponderacionMinima").asString()).contains("entre 0 y 10");
+
+        HttpResponse<String> negativa = post(puesto("PUE-01", "Desarrollador", competencia(javaId, "-2")));
+        assertThat(negativa.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(negativa.body()).path("erroresValidacion")
+                .path("competencias[0].ponderacionMinima").asString()).contains("entre 0 y 10");
+
+        HttpResponse<String> demasiadosDecimales = post(puesto("PUE-01", "Desarrollador", competencia(javaId, "5.125")));
+        assertThat(demasiadosDecimales.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(demasiadosDecimales.body()).path("erroresValidacion")
+                .path("competencias[0].ponderacionMinima").asString()).contains("hasta 2 decimales");
         assertThat(contarPuestos()).isZero();
     }
 
@@ -182,6 +197,8 @@ class PuestoControllerTests {
         assertThat(json.readTree(ok.body()).path("competencias").size()).isEqualTo(1);
 
         assertThat(get("/99999").statusCode()).isEqualTo(404);
+        assertThat(get("/0").statusCode()).isEqualTo(400);
+        assertThat(get("/-1").statusCode()).isEqualTo(400);
     }
 
     private long contarPuestos() {

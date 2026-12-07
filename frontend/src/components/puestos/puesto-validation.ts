@@ -64,15 +64,20 @@ export function validarDatosPuesto(datos: DatosPuestoForm): ErroresDatosPuesto {
 }
 
 /**
- * Convierte la ponderación escrita (acepta coma o punto decimal) en número.
+ * Convierte la ponderación escrita (acepta signo opcional, coma o punto decimal) en número.
  * Devuelve null si no es un número con hasta 2 decimales.
  */
 export function parsearPonderacion(texto: string): number | null {
   const limpio = texto.trim().replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(limpio)) {
+  if (!/^-?\d+(\.\d{1,2})?$/.test(limpio)) {
     return null;
   }
   return Number(limpio);
+}
+
+/** Formatea una ponderación numérica en español (hasta 2 decimales). */
+export function formatearPonderacion(valor: number): string {
+  return valor.toLocaleString("es-AR", { maximumFractionDigits: 2 });
 }
 
 /**

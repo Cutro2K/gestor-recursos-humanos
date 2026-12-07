@@ -12,6 +12,7 @@ import type { Competencia } from "@/service/competencias";
 import { crearPuesto } from "@/service/puestos";
 import {
   LIMITES_PUESTO,
+  formatearPonderacion,
   mapearErroresBackendPuesto,
   parsearPonderacion,
   sinErrores,
@@ -29,10 +30,6 @@ import styles from "./puestos.module.css";
 
 const DATOS_INICIALES: DatosPuestoForm = { codigo: "", nombre: "", empresa: "", descripcion: "" };
 const NUEVA_INICIAL = { competenciaId: "", ponderacion: "" };
-
-function formatearPonderacion(valor: number) {
-  return valor.toLocaleString("es-AR", { maximumFractionDigits: 2 });
-}
 
 export function AltaPuestoForm() {
   const router = useRouter();
@@ -126,7 +123,19 @@ export function AltaPuestoForm() {
 
   function agregarCompetencia() {
     setIntentoAgregar(true);
-    if (!sinErrores(erroresNuevaCompletos)) return;
+    if (!sinErrores(erroresNuevaCompletos)) {
+      if (erroresNuevaCompletos.competencia?.startsWith("Competencia repetida")) {
+        toast.error("Competencia repetida", erroresNuevaCompletos.competencia);
+      } else if (erroresNuevaCompletos.ponderacion?.startsWith("Ponderación fuera de rango")) {
+        toast.error("Ponderaciones fuera de rango", erroresNuevaCompletos.ponderacion);
+      } else {
+        toast.error(
+          "Omisión de campos obligatorios",
+          erroresNuevaCompletos.competencia ?? erroresNuevaCompletos.ponderacion ?? "Completá la competencia y su ponderación.",
+        );
+      }
+      return;
+    }
 
     const competencia = catalogo.find((c) => String(c.id) === nueva.competenciaId);
     const ponderacion = parsearPonderacion(nueva.ponderacion);

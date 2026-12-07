@@ -99,6 +99,11 @@
   overflow-x: auto;
   border: 1px solid var(--ui-border);
   border-radius: 12px;
+  transition: opacity 150ms ease;
+}
+
+.tableScroll[data-cargando="true"] {
+  opacity: 0.6;
 }
 
 .table {

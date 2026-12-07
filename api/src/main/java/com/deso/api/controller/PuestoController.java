@@ -3,6 +3,7 @@ package com.deso.api.controller;
 import com.deso.api.dto.PuestoDetalleDTO;
 import com.deso.api.service.GestorPuestos;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,7 +45,8 @@ public class PuestoController {
      * Obtiene el detalle de un puesto por su ID.
      */
     @GetMapping("/{id}")
-    public PuestoDetalleDTO obtenerPorId(@PathVariable Long id) {
+    public PuestoDetalleDTO obtenerPorId(
+            @PathVariable @Positive(message = "El ID del puesto debe ser positivo.") Long id) {
         return gestorPuestos.buscarPorId(id);
     }
 
