@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { SESION_VENCIDA } from "@/service/api";
 import type { Sesion } from "@/service/auth";
 import { SESSION_COOKIE } from "./session-cookie";
 
@@ -49,6 +50,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }),
     [stored],
   );
+
+  // Si el backend rechaza la sesión y no se puede refrescar, se vuelve al inicio de sesión.
+  useEffect(() => {
+    const vencida = () => {
+      save(null);
+      window.location.replace("/login");
+    };
+    window.addEventListener(SESION_VENCIDA, vencida);
+    return () => window.removeEventListener(SESION_VENCIDA, vencida);
+  }, []);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

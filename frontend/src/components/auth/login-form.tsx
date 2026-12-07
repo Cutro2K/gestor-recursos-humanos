@@ -25,7 +25,7 @@ type Rol = "consultor" | "candidato";
 type Errores = ErroresConsultor & ErroresCandidato;
 
 /** Formulario del CU-01. Sus bloques se suman a la entrada escalonada de la pantalla. */
-export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
+export function LoginForm({ onSuccess }: { onSuccess: (rol: string) => void }) {
   const { signIn } = useSession();
   const { toast } = useToast();
 
@@ -69,7 +69,7 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
       const nombre = rol === "consultor" ? normalizarUsuario(usuario) : `${tipoDocumento} ${documento}`;
       signIn({ ...sesion, nombre });
       toast({ title: "Sesión iniciada", description: `Bienvenido, ${nombre}.` });
-      onSuccess();
+      onSuccess(sesion.rol);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo iniciar sesión.");
       setLoading(false);

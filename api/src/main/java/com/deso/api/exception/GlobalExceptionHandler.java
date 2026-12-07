@@ -239,6 +239,31 @@ public class GlobalExceptionHandler {
         return respuestaError(HttpStatus.CONFLICT, "Evaluación no permitida", ex.getMessage(), request);
     }
 
+    // 7d. Regla de negocio incumplida (CU 26: cuestionario vencido, bloque incompleto) -> 422
+    @ExceptionHandler(ReglaNegocioException.class)
+    public ResponseEntity<ErrorResponseDTO> handleReglaNegocio(
+            ReglaNegocioException ex, HttpServletRequest request) {
+        log.warn("Regla de negocio incumplida en {}: {}", request.getRequestURI(), ex.getMessage());
+        ErrorResponseDTO respuesta = new ErrorResponseDTO(
+                LocalDateTime.now(),
+                HttpStatus.UNPROCESSABLE_CONTENT.value(),
+                "Regla de negocio",
+                ex.getMessage(),
+                request.getRequestURI(),
+                ex.getErrores() == null || ex.getErrores().isEmpty() ? null : ex.getErrores()
+        );
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .contentType(MediaType.APPLICATION_JSON).body(respuesta);
+    }
+
+    // 7e. Sesión válida sin permiso sobre el recurso (CU 26: cuestionario de otro) -> 403
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<ErrorResponseDTO> handleAccesoDenegado(
+            AccesoDenegadoException ex, HttpServletRequest request) {
+        log.warn("Acceso denegado en {}: {}", request.getRequestURI(), ex.getMessage());
+        return respuestaError(HttpStatus.FORBIDDEN, "Acceso denegado", ex.getMessage(), request);
+    }
+
     // 8. Recurso no encontrado (CU 13 / CU 17 / CU 18) -> 404 Not Found
     @ExceptionHandler(RecursoNoEncontradoException.class)
     public ResponseEntity<ErrorResponseDTO> handleRecursoNoEncontrado(
