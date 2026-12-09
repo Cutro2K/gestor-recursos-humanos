@@ -149,6 +149,19 @@ public class PreguntaPostgreSQLDAO implements PreguntaDAO {
                 .getResultList();
     }
 
+    @Override
+    @Transactional
+    public void eliminarLogicamente(Long id) {
+        if (id == null) {
+            return;
+        }
+        Pregunta pregunta = entityManager.find(Pregunta.class, id);
+        if (pregunta != null) {
+            pregunta.setEliminada(true);
+            pregunta.setActiva(false);
+        }
+    }
+
     private String patronDeBusqueda(String valor) {
         if (valor == null || valor.isBlank()) {
             return null;

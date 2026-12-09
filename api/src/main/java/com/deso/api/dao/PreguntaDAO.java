@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Contrato de acceso a las preguntas del catálogo: gestión y alta (CU 20, CU 21) y
- * evaluación de candidatos (CU 25).
+ * Contrato de acceso a las preguntas del catálogo: gestión, alta, modificación y baja
+ * (CU 20 a CU 23) y evaluación de candidatos (CU 25).
  */
 public interface PreguntaDAO {
 
@@ -39,4 +39,7 @@ public interface PreguntaDAO {
 
     /** Ponderaciones que otorga cada ítem de opción en esas preguntas (pregunta_item_opcion). */
     List<PreguntaItemOpcion> buscarPonderaciones(Collection<Long> preguntaIds);
+
+    /** Baja lógica (CU 23): marca la pregunta como eliminada e inactiva. */
+    void eliminarLogicamente(Long id);
 }

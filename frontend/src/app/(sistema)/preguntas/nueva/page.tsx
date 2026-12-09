@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
@@ -9,11 +9,19 @@ import {
   Competencia,
   Factor,
   OpcionRespuesta,
+  OpcionRespuestaResumen,
   crearPregunta,
   listarCompetencias,
   listarFactoresPorCompetencia,
   listarOpcionesRespuesta,
+  obtenerOpcionRespuesta,
 } from "@/service/preguntas";
+import {
+  aPonderaciones,
+  sumaPonderacionesValida,
+  sumarPonderaciones,
+  validarPregunta,
+} from "@/components/preguntas/pregunta-validation";
 
 export default function NuevaPreguntaPage() {
   const router = useRouter();
@@ -21,7 +29,8 @@ export default function NuevaPreguntaPage() {
 
   const [competencias, setCompetencias] = useState<Competencia[]>([]);
   const [factores, setFactores] = useState<Factor[]>([]);
-  const [opciones, setOpciones] = useState<OpcionRespuesta[]>([]);
+  const [opciones, setOpciones] = useState<OpcionRespuestaResumen[]>([]);
+  const [opcionSeleccionada, setOpcionSeleccionada] = useState<OpcionRespuesta | null>(null);
 
   const [competenciaId, setCompetenciaId] = useState<string>("");
   const [factorId, setFactorId] = useState<string>("");
@@ -71,47 +80,48 @@ export default function NuevaPreguntaPage() {
       .catch(() => setFactores([]));
   };
 
+  // El listado de opciones no trae los ítems: se piden al elegir una opción.
   const handleOpcionRespuestaChange = (nuevoId: string) => {
     setOpcionRespuestaId(nuevoId);
-    const opcion = opciones.find((o) => o.id === Number(nuevoId));
-    if (!opcion) {
-      setPonderaciones({});
-      return;
-    }
-    const iniciales: Record<number, string> = {};
-    for (const item of opcion.items) {
-      iniciales[item.id] = "";
-    }
-    setPonderaciones(iniciales);
+    setOpcionSeleccionada(null);
+    setPonderaciones({});
+    if (!nuevoId) return;
+    obtenerOpcionRespuesta(Number(nuevoId))
+      .then((opcion) => {
+        const iniciales: Record<number, string> = {};
+        for (const item of opcion.items) {
+          iniciales[item.id] = "";
+        }
+        setOpcionSeleccionada(opcion);
+        setPonderaciones(iniciales);
+      })
+      .catch((error) => {
+        const mensaje =
+          error instanceof Error ? error.message : "No se pudieron cargar los ítems de la opción.";
+        toast({ title: mensaje });
+      });
   };
 
-  const opcionSeleccionada = useMemo(
-    () => opciones.find((o) => o.id === Number(opcionRespuestaId)) ?? null,
-    [opciones, opcionRespuestaId]
-  );
+  const itemsOpcion = opcionSeleccionada?.items ?? [];
+  const sumaPonderaciones = sumarPonderaciones(itemsOpcion, ponderaciones);
+  const sumaValida = sumaPonderacionesValida(itemsOpcion, ponderaciones);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!factorId || !opcionSeleccionada || !nombre.trim() || !enunciado.trim()) {
-      toast({ title: "Completá todos los campos obligatorios." });
-      return;
-    }
-
-    const listaPonderaciones = opcionSeleccionada.items.map((item) => ({
-      itemOpcionId: item.id,
-      ponderacion: Number(ponderaciones[item.id]),
-    }));
-
-    const hayInvalido = listaPonderaciones.some(
-      (p) => Number.isNaN(p.ponderacion) || p.ponderacion < 0 || ponderaciones[p.itemOpcionId]?.trim() === ""
+    const errores = validarPregunta(
+      {
+        nombre,
+        enunciado,
+        factorId: factorId ? Number(factorId) : null,
+        opcionRespuestaId: opcionSeleccionada?.id ?? null,
+        requiereFactor: true,
+      },
+      itemsOpcion,
+      ponderaciones,
     );
-
-    if (hayInvalido) {
-      toast({
-        title: "Ponderaciones inválidas",
-        description: "Ingresá un puntaje numérico mayor o igual a 0 para cada ítem.",
-      });
+    if (errores.length > 0 || !opcionSeleccionada) {
+      toast({ title: "Revisá los datos de la pregunta", description: errores.join(" ") });
       return;
     }
 
@@ -123,7 +133,7 @@ export default function NuevaPreguntaPage() {
         nombre: nombre.trim(),
         enunciado: enunciado.trim(),
         descripcion: descripcion.trim() || undefined,
-        ponderaciones: listaPonderaciones,
+        ponderaciones: aPonderaciones(itemsOpcion, ponderaciones),
       });
 
       toast({ title: "Pregunta registrada correctamente." });
@@ -260,7 +270,10 @@ export default function NuevaPreguntaPage() {
 
             {opcionSeleccionada && (
               <div className="rounded-md border border-[var(--ui-border)] p-4">
-                <h2 className="mb-3 text-sm font-semibold">Ponderación por ítem *</h2>
+                <h2 className="mb-1 text-sm font-semibold">Ponderación por ítem *</h2>
+                <p className="mb-3 text-xs opacity-75">
+                  Los puntajes deben ser mayores o iguales a 0 y sumar exactamente 10.
+                </p>
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--ui-border)]">
@@ -270,9 +283,7 @@ export default function NuevaPreguntaPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...opcionSeleccionada.items]
-                      .sort((a, b) => a.orden - b.orden)
-                      .map((item) => (
+                    {itemsOpcion.map((item) => (
                         <tr key={item.id} className="border-b border-[var(--ui-border)] last:border-b-0">
                           <td className="px-2 py-2">{item.orden}</td>
                           <td className="px-2 py-2">{item.descripcion}</td>
@@ -293,6 +304,16 @@ export default function NuevaPreguntaPage() {
                       ))}
                   </tbody>
                 </table>
+                <div className="mt-3 flex items-center justify-between text-xs">
+                  <span className="opacity-75">Total de puntajes</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                      sumaValida ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {sumaPonderaciones} / 10
+                  </span>
+                </div>
               </div>
             )}
 
