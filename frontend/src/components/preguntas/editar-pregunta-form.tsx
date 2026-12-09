@@ -3,36 +3,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Spinner, Stack, useToast } from "react-ui-lib";
-import { apiRequest, ApiError } from "@/service/api";
-import { EliminarPreguntaModal } from "./eliminar-pregunta.modal";
-
-type PonderacionItemDTO = {
-  itemOpcionId: number;
-  ponderacion: number;
-};
-
-type PreguntaDTO = {
-  id: number;
-  competenciaId: number;
-  factorId: number;
-  opcionRespuestaId: number;
-  nombre: string;
-  enunciado: string;
-  descripcion: string | null;
-  activa: boolean;
-  ponderaciones: PonderacionItemDTO[];
-};
-
-type CompetenciaDTO = { id: number; nombre: string };
-type FactorDTO = { id: number; nombre: string };
-type ListadoOpcionRespuestaDTO = { id: number; nombre: string; descripcion: string };
-type ItemOpcionDTO = { id: number; orden: number; descripcion: string };
-type OpcionRespuestaDetalleDTO = {
-  id: number;
-  nombre: string;
-  descripcion: string;
-  items: ItemOpcionDTO[];
-};
+import { ApiError } from "@/service/api";
+import { obtenerCompetencia } from "@/service/competencias";
+import { obtenerFactorPorId } from "@/service/factores";
+import {
+  listarOpcionesRespuesta,
+  modificarPregunta,
+  obtenerOpcionRespuesta,
+  obtenerPregunta,
+} from "@/service/preguntas";
+import type { ItemOpcion, OpcionRespuestaResumen } from "@/service/preguntas";
+import { EliminarPreguntaModal } from "./eliminar-pregunta-modal";
+import {
+  aPonderaciones,
+  sumaPonderacionesValida,
+  sumarPonderaciones,
+  validarPregunta,
+} from "./pregunta-validation";
 
 const inputBaseClass =
   "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
@@ -40,6 +27,7 @@ const inputBaseClass =
 const inputReadOnlyClass =
   "w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500 cursor-not-allowed";
 
+/** CU 22: modificar pregunta. La competencia y el factor se muestran de solo lectura. */
 export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -53,8 +41,6 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
   // Campos de solo lectura
   const [competenciaNombre, setCompetenciaNombre] = useState("");
   const [factorNombre, setFactorNombre] = useState("");
-  const [competenciaId, setCompetenciaId] = useState<number>(0);
-  const [factorId, setFactorId] = useState<number>(0);
 
   // Campos editables
   const [nombre, setNombre] = useState("");
@@ -63,8 +49,8 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
   const [opcionRespuestaId, setOpcionRespuestaId] = useState<number>(0);
 
   // Opciones de respuesta e ítems con ponderación
-  const [opcionesDisponibles, setOpcionesDisponibles] = useState<ListadoOpcionRespuestaDTO[]>([]);
-  const [itemsOpcion, setItemsOpcion] = useState<ItemOpcionDTO[]>([]);
+  const [opcionesDisponibles, setOpcionesDisponibles] = useState<OpcionRespuestaResumen[]>([]);
+  const [itemsOpcion, setItemsOpcion] = useState<ItemOpcion[]>([]);
   const [ponderaciones, setPonderaciones] = useState<Record<number, string>>({});
 
   useEffect(() => {
@@ -76,44 +62,36 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
         setErrorCarga(null);
 
         const [pregunta, opciones] = await Promise.all([
-          apiRequest<PreguntaDTO>(`/preguntas/${preguntaId}`),
-          apiRequest<ListadoOpcionRespuestaDTO[]>("/opciones-respuesta?cantidad=100"),
+          obtenerPregunta(preguntaId),
+          listarOpcionesRespuesta(),
         ]);
 
-        if (!pregunta) {
-          throw new Error("No se encontró la pregunta.");
-        }
-
         const [competencia, factor, opcionDetalle] = await Promise.all([
-          apiRequest<CompetenciaDTO>(`/competencias/${pregunta.competenciaId}`),
-          apiRequest<FactorDTO>(`/factores/${pregunta.factorId}`),
-          apiRequest<OpcionRespuestaDetalleDTO>(`/opciones-respuesta/${pregunta.opcionRespuestaId}`),
+          obtenerCompetencia(pregunta.competenciaId),
+          obtenerFactorPorId(pregunta.factorId),
+          obtenerOpcionRespuesta(pregunta.opcionRespuestaId),
         ]);
 
         if (cancelado) return;
 
-        setCompetenciaId(pregunta.competenciaId);
-        setFactorId(pregunta.factorId);
-        setCompetenciaNombre(competencia?.nombre ?? "");
-        setFactorNombre(factor?.nombre ?? "");
+        setCompetenciaNombre(competencia.nombre ?? "");
+        setFactorNombre(factor.nombre ?? "");
         setNombre(pregunta.nombre);
         setEnunciado(pregunta.enunciado);
         setDescripcion(pregunta.descripcion ?? "");
         setOpcionRespuestaId(pregunta.opcionRespuestaId);
-        setOpcionesDisponibles(opciones ?? []);
-
-        const ordenados = [...(opcionDetalle?.items ?? [])].sort((a, b) => a.orden - b.orden);
-        setItemsOpcion(ordenados);
+        setOpcionesDisponibles(opciones);
+        setItemsOpcion(opcionDetalle.items);
 
         const mapaInicial: Record<number, string> = {};
-        for (const item of ordenados) {
+        for (const item of opcionDetalle.items) {
           const encontrada = pregunta.ponderaciones.find((p) => p.itemOpcionId === item.id);
           mapaInicial[item.id] = encontrada ? String(encontrada.ponderacion) : "0";
         }
         setPonderaciones(mapaInicial);
       } catch (err) {
         if (cancelado) return;
-        const msg = err instanceof ApiError ? err.message : "No se pudo cargar la pregunta.";
+        const msg = err instanceof Error ? err.message : "No se pudo cargar la pregunta.";
         setErrorCarga(msg);
       } finally {
         if (!cancelado) setCargando(false);
@@ -134,65 +112,34 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
       return;
     }
     try {
-      const detalle = await apiRequest<OpcionRespuestaDetalleDTO>(`/opciones-respuesta/${nuevoId}`);
-      const ordenados = [...(detalle?.items ?? [])].sort((a, b) => a.orden - b.orden);
-      setItemsOpcion(ordenados);
+      const detalle = await obtenerOpcionRespuesta(nuevoId);
+      setItemsOpcion(detalle.items);
       const mapaNuevo: Record<number, string> = {};
-      for (const item of ordenados) {
+      for (const item of detalle.items) {
         mapaNuevo[item.id] = "0";
       }
       setPonderaciones(mapaNuevo);
     } catch (err) {
       const msg =
-        err instanceof ApiError ? err.message : "No se pudieron cargar los ítems de la opción.";
+        err instanceof Error ? err.message : "No se pudieron cargar los ítems de la opción.";
       setErrores([msg]);
     }
   }
 
-  const sumaPonderaciones = useMemo(() => {
-    return itemsOpcion.reduce((acc, item) => {
-      const val = Number(ponderaciones[item.id] ?? 0);
-      return acc + (Number.isFinite(val) ? val : 0);
-    }, 0);
-  }, [itemsOpcion, ponderaciones]);
+  const sumaPonderaciones = useMemo(
+    () => sumarPonderaciones(itemsOpcion, ponderaciones),
+    [itemsOpcion, ponderaciones],
+  );
 
-  const sumaValida = Math.abs(sumaPonderaciones - 10) <= 0.001;
-
-  function validarFormulario(): string[] {
-    const lista: string[] = [];
-
-    if (!nombre.trim()) lista.push("El nombre de la pregunta es obligatorio.");
-    else if (nombre.trim().length > 50)
-      lista.push("El nombre no puede superar los 50 caracteres.");
-
-    if (!enunciado.trim()) lista.push("La pregunta (enunciado) es obligatoria.");
-    else if (enunciado.trim().length > 255)
-      lista.push("La pregunta no puede superar los 255 caracteres.");
-
-    if (!opcionRespuestaId) lista.push("Debe seleccionar una opción de respuesta.");
-
-    for (const item of itemsOpcion) {
-      const raw = ponderaciones[item.id];
-      const num = Number(raw);
-      if (raw === undefined || raw.trim() === "" || Number.isNaN(num) || num < 0) {
-        lista.push(
-          `La ponderación de "${item.descripcion}" debe ser un número mayor o igual a 0.`
-        );
-      }
-    }
-
-    if (itemsOpcion.length > 0 && !sumaValida) {
-      lista.push(
-        `Las ponderaciones deben sumar exactamente 10 puntos (actual: ${sumaPonderaciones}).`
-      );
-    }
-
-    return lista;
-  }
+  const sumaValida = sumaPonderacionesValida(itemsOpcion, ponderaciones);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const erroresValidacion = validarFormulario();
+    const erroresValidacion = validarPregunta(
+      { nombre, enunciado, opcionRespuestaId, requiereFactor: false },
+      itemsOpcion,
+      ponderaciones,
+    );
     if (erroresValidacion.length > 0) {
       setErrores(erroresValidacion);
       return;
@@ -202,21 +149,13 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
       setGuardando(true);
       setErrores([]);
 
-      await apiRequest<PreguntaDTO>(`/preguntas/${preguntaId}`, {
-        method: "PUT",
-        json: {
-          id: preguntaId,
-          competenciaId,
-          factorId,
-          opcionRespuestaId,
-          nombre: nombre.trim().toUpperCase(),
-          enunciado: enunciado.trim().toUpperCase(),
-          descripcion: descripcion.trim() ? descripcion.trim().toUpperCase() : null,
-          ponderaciones: itemsOpcion.map((item) => ({
-            itemOpcionId: item.id,
-            ponderacion: Number(ponderaciones[item.id]),
-          })),
-        },
+      // El backend también normaliza a mayúsculas en la modificación (CU 22).
+      await modificarPregunta(preguntaId, {
+        opcionRespuestaId,
+        nombre: nombre.trim().toUpperCase(),
+        enunciado: enunciado.trim().toUpperCase(),
+        descripcion: descripcion.trim() ? descripcion.trim().toUpperCase() : undefined,
+        ponderaciones: aPonderaciones(itemsOpcion, ponderaciones),
       });
 
       toast({ title: "La operación ha culminado con éxito" });

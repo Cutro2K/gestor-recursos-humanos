@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Button, Modal, Stack, useToast } from "react-ui-lib";
-import { apiRequest, ApiError } from "@/service/api";
+import { ApiError } from "@/service/api";
+import { eliminarPregunta } from "@/service/preguntas";
 
 type EliminarPreguntaModalProps = {
   open: boolean;
@@ -11,6 +12,7 @@ type EliminarPreguntaModalProps = {
   onEliminada: () => void;
 };
 
+/** CU 23: confirmación de la baja lógica de una pregunta. */
 export function EliminarPreguntaModal({
   open,
   pregunta,
@@ -27,11 +29,9 @@ export function EliminarPreguntaModal({
       setEliminando(true);
       setError(null);
 
-      await apiRequest<void>(`/preguntas/${pregunta.id}`, {
-        method: "DELETE",
-      });
+      await eliminarPregunta(pregunta.id);
 
-      toast({ title: "La pregunta fue dada de baja con éxito" });
+      toast({ title: "La pregunta ha sido dada de baja exitosamente." });
       onEliminada();
       onClose();
     } catch (err) {
@@ -46,24 +46,27 @@ export function EliminarPreguntaModal({
     <Modal
       open={open}
       onOpenChange={(abierto) => {
-        if (!abierto && !eliminando) onClose();
+        if (!abierto && !eliminando) {
+          setError(null);
+          onClose();
+        }
       }}
-      title="Confirmar baja de pregunta"
+      title="Dar de baja pregunta"
     >
       <Stack gap="md">
         <p className="text-sm">
-          ¿Está seguro de que desea dar de baja la pregunta{" "}
-          <strong>{pregunta?.nombre}</strong>?
+          ¿Está seguro que desea dar de baja esta pregunta?{" "}
+          <strong>{pregunta?.nombre}</strong>
         </p>
 
         {error && <p className="text-sm text-red-600">{error}</p>}
 
         <Stack direction="row" gap="sm" justify="end">
           <Button variant="secondary" disabled={eliminando} onClick={onClose}>
-            Cancelar
+            No
           </Button>
           <Button variant="destructive" disabled={eliminando} onClick={handleConfirmar}>
-            {eliminando ? "Eliminando..." : "Eliminar"}
+            {eliminando ? "Dando de baja..." : "Sí, dar de baja"}
           </Button>
         </Stack>
       </Stack>
