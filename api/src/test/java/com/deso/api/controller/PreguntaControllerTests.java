@@ -155,6 +155,18 @@ class PreguntaControllerTests {
     }
 
     @Test
+    void postDevuelve400SiLasPonderacionesNoSumanDiez() throws Exception {
+        String body = payloadValido("P1", "E1").replace("\"ponderacion\": 10.0", "\"ponderacion\": 9.5");
+
+        HttpResponse<String> response = enviar("POST", "", body);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(response.body()).path("message").asString())
+                .contains("La sumatoria de puntajes no es exactamente 10");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM pregunta", Long.class)).isZero();
+    }
+
+    @Test
     void postDevuelve400SiUnaPonderacionTieneItemNoPositivoOValorNegativo() throws Exception {
         String itemNoPositivo = payloadValido("P1", "E1").replace("\"itemOpcionId\": " + itemFalsoId, "\"itemOpcionId\": 0");
         assertThat(enviar("POST", "", itemNoPositivo).statusCode()).isEqualTo(400);
@@ -258,9 +270,9 @@ class PreguntaControllerTests {
         Long aVeces = jdbc.queryForObject("SELECT id FROM item_opcion WHERE descripcion = 'A veces'", Long.class);
         Long siempre = jdbc.queryForObject("SELECT id FROM item_opcion WHERE descripcion = 'Siempre'", Long.class);
 
+        // Sin factorId: en la modificación no es obligatorio (el factor queda fijo).
         HttpResponse<String> response = enviar("PUT", "/" + id, """
                 {
-                    "factorId": %d,
                     "opcionRespuestaId": %d,
                     "nombre": "WBS",
                     "enunciado": "¿Qué es WBS?",
@@ -270,7 +282,7 @@ class PreguntaControllerTests {
                         {"itemOpcionId": %d, "ponderacion": 6}
                     ]
                 }
-                """.formatted(factor.getId(), escalaId, nunca, aVeces, siempre));
+                """.formatted(escalaId, nunca, aVeces, siempre));
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(jdbc.queryForObject(
@@ -281,6 +293,29 @@ class PreguntaControllerTests {
         assertThat(ponderacionEnBase(id, siempre)).isEqualByComparingTo("6");
         assertThat(jdbc.queryForObject("SELECT opcion_respuesta_id FROM pregunta WHERE id = ?", Long.class, id))
                 .isEqualTo(escalaId);
+    }
+
+    @Test
+    void putIgnoraElFactorRecibidoYConservaElOriginal() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+        Factor otroFactor = factorDAO.guardar(new Factor(null, competencia, "FAC-02", "Costos", 2, null, false));
+
+        String body = payloadModificacion("WBS", "¿Qué es WBS?", "10", "0")
+                .replace("\"factorId\": " + factor.getId(), "\"factorId\": " + otroFactor.getId());
+        HttpResponse<String> response = enviar("PUT", "/" + id, body);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(response.body()).path("factorId").asLong()).isEqualTo(factor.getId());
+        assertThat(jdbc.queryForObject("SELECT factor_id FROM pregunta WHERE id = ?", Long.class, id))
+                .isEqualTo(factor.getId());
+    }
+
+    @Test
+    void putPermiteConservarNombreYEnunciadoPropiosAunqueCambienMayusculas() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+
+        assertThat(enviar("PUT", "/" + id, payloadModificacion("wbs", "¿qué es wbs?", "10", "0")).statusCode())
+                .isEqualTo(200);
     }
 
     @Test

@@ -16,6 +16,8 @@ import java.util.List;
 /**
  * Pregunta del banco (CU 20 a CU 23). Se usa para el alta (POST), el detalle (GET /{id}) y la
  * modificación (PUT /{id}). {@code competenciaId} es solo de salida: la competencia se deduce del factor.
+ * {@code factorId} solo es obligatorio en el alta (grupo {@link Alta}); en la modificación el factor
+ * queda fijo y se ignora el valor recibido.
  */
 @Getter
 @Setter
@@ -23,11 +25,15 @@ import java.util.List;
 @AllArgsConstructor
 public class PreguntaDTO {
 
+    /** Grupo de validación exclusivo del alta (POST /api/preguntas). */
+    public interface Alta {
+    }
+
     private Long id;
 
     private Long competenciaId;
 
-    @NotNull(message = "El factor es obligatorio.")
+    @NotNull(message = "El factor es obligatorio.", groups = Alta.class)
     private Long factorId;
 
     @NotNull(message = "La opción de respuesta es obligatoria.")

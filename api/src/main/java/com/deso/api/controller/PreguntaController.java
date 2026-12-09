@@ -11,8 +11,10 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -84,7 +86,8 @@ public class PreguntaController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<PreguntaDTO> darDeAlta(@Valid @RequestBody PreguntaDTO request) {
+    public ResponseEntity<PreguntaDTO> darDeAlta(
+            @Validated({Default.class, PreguntaDTO.Alta.class}) @RequestBody PreguntaDTO request) {
         PreguntaDTO creada = gestorPreguntas.darDeAlta(request);
         URI location = URI.create("/api/preguntas/" + creada.getId());
         return ResponseEntity.created(location).body(creada);

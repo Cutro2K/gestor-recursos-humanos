@@ -214,8 +214,144 @@ class GestorPreguntasTests {
         when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
         when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
 
-        assertThrows(IllegalArgumentException.class, () -> gestorPreguntas.actualizar(dto));
+        IllegalArgumentException error =
+                assertThrows(IllegalArgumentException.class, () -> gestorPreguntas.actualizar(dto));
+        assertEquals("La sumatoria de puntajes no es exactamente 10.", error.getMessage());
         verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void actualizar_ignoraElFactorRecibidoYValidaUnicidadEnElFactorOriginal() {
+        PreguntaDTO dto = crearDtoValido();
+        dto.setFactorId(999L);
+
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+        when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PreguntaDTO resultado = gestorPreguntas.actualizar(dto);
+
+        assertEquals(2L, resultado.getFactorId());
+        assertEquals(2L, preguntaBase.getFactor().getId());
+        verify(factorDAO, never()).buscarPorId(any());
+    }
+
+    @Test
+    void actualizar_conservarSuPropioNombreConOtrasMayusculas_noEsDuplicado() {
+        PreguntaDTO dto = crearDtoValido();
+        dto.setNombre("preg 1");
+
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+        when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertEquals("PREG 1", gestorPreguntas.actualizar(dto).getNombre());
+        verify(preguntaDAO, never()).existePorFactorYNombre(any(), any());
+    }
+
+    @Test
+    void darDeAlta_datosValidos_recortaTextosYPersisteLasPonderacionesPorLaColeccion() {
+        PreguntaDTO dto = crearDtoAlta();
+
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(preguntaBase.getFactor()));
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "Nueva pregunta")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "¿Enunciado nuevo?")).thenReturn(false);
+        when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PreguntaDTO resultado = gestorPreguntas.darDeAlta(dto);
+
+        ArgumentCaptor<Pregunta> captor = ArgumentCaptor.forClass(Pregunta.class);
+        verify(preguntaDAO).guardar(captor.capture());
+        Pregunta guardada = captor.getValue();
+        assertEquals("Nueva pregunta", guardada.getNombre());
+        assertEquals("¿Enunciado nuevo?", guardada.getEnunciado());
+        assertEquals(null, guardada.getDescripcion());
+        assertTrue(guardada.getActiva());
+        assertEquals(2, guardada.getPonderaciones().size());
+        assertTrue(guardada.getPonderaciones().stream().allMatch(p -> p.getPregunta() == guardada));
+        assertEquals(1L, resultado.getCompetenciaId());
+        assertEquals(10L, resultado.getPonderaciones().get(0).getItemOpcionId());
+    }
+
+    @Test
+    void darDeAlta_ponderacionesNoSumanDiez_lanzaIllegalArgumentYNoGuarda() {
+        PreguntaDTO dto = crearDtoAlta();
+        dto.setPonderaciones(List.of(
+                new PonderacionDTO(10L, new BigDecimal("4.00")),
+                new PonderacionDTO(11L, new BigDecimal("4.00"))
+        ));
+
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(preguntaBase.getFactor()));
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+
+        IllegalArgumentException error =
+                assertThrows(IllegalArgumentException.class, () -> gestorPreguntas.darDeAlta(dto));
+        assertEquals("La sumatoria de puntajes no es exactamente 10.", error.getMessage());
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void darDeAlta_ponderacionNegativaOItemRepetidoOFaltante_lanzaIllegalArgument() {
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(preguntaBase.getFactor()));
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+
+        PreguntaDTO negativa = crearDtoAlta();
+        negativa.setPonderaciones(List.of(
+                new PonderacionDTO(10L, new BigDecimal("11.00")),
+                new PonderacionDTO(11L, new BigDecimal("-1.00"))));
+        assertThrows(IllegalArgumentException.class, () -> gestorPreguntas.darDeAlta(negativa));
+
+        PreguntaDTO repetida = crearDtoAlta();
+        repetida.setPonderaciones(List.of(
+                new PonderacionDTO(10L, new BigDecimal("5.00")),
+                new PonderacionDTO(10L, new BigDecimal("5.00"))));
+        assertThrows(IllegalArgumentException.class, () -> gestorPreguntas.darDeAlta(repetida));
+
+        PreguntaDTO faltante = crearDtoAlta();
+        faltante.setPonderaciones(List.of(new PonderacionDTO(10L, new BigDecimal("10.00"))));
+        assertThrows(IllegalArgumentException.class, () -> gestorPreguntas.darDeAlta(faltante));
+
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void darDeAlta_nombreDuplicadoEnFactor_lanzaRecursoDuplicado() {
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(preguntaBase.getFactor()));
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "Nueva pregunta")).thenReturn(true);
+
+        assertThrows(RecursoDuplicadoException.class, () -> gestorPreguntas.darDeAlta(crearDtoAlta()));
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void darDeAlta_factorEliminadoUOpcionEliminada_lanzaRecursoActualmenteEliminado() {
+        Factor eliminado = new Factor();
+        eliminado.setId(2L);
+        eliminado.setEliminado(true);
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(eliminado));
+
+        assertThrows(RecursoActualmenteEliminadoException.class, () -> gestorPreguntas.darDeAlta(crearDtoAlta()));
+
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(preguntaBase.getFactor()));
+        opcionBase.setEliminada(true);
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+
+        assertThrows(RecursoActualmenteEliminadoException.class, () -> gestorPreguntas.darDeAlta(crearDtoAlta()));
+        verify(preguntaDAO, never()).guardar(any());
+    }
+
+    @Test
+    void darDeAlta_sinFactor_lanzaIllegalArgument() {
+        PreguntaDTO dto = crearDtoAlta();
+        dto.setFactorId(null);
+
+        assertThrows(IllegalArgumentException.class, () -> gestorPreguntas.darDeAlta(dto));
+        verify(factorDAO, never()).buscarPorId(any());
     }
 
     @Test
@@ -261,6 +397,23 @@ class GestorPreguntasTests {
                 List.of(
                         new PonderacionDTO(10L, new BigDecimal("6.00")),
                         new PonderacionDTO(11L, new BigDecimal("4.00"))
+                )
+        );
+    }
+
+    private PreguntaDTO crearDtoAlta() {
+        return new PreguntaDTO(
+                null,
+                null,
+                2L,
+                3L,
+                "  Nueva pregunta  ",
+                " ¿Enunciado nuevo? ",
+                "   ",
+                null,
+                List.of(
+                        new PonderacionDTO(10L, new BigDecimal("10.00")),
+                        new PonderacionDTO(11L, new BigDecimal("0.00"))
                 )
         );
     }
