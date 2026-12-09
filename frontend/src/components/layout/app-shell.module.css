@@ -69,3 +69,22 @@
     grid-row: 3;
   }
 }
+
+@media print {
+  .shell {
+    display: block;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .navigation,
+  .header,
+  .footer {
+    display: none !important;
+  }
+
+  .content {
+    max-width: none;
+    margin: 0;
+  }
+}

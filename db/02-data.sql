@@ -274,7 +274,22 @@ VALUES
     (2, 3, CURRENT_TIMESTAMP);
 
 -- =============================================================================
--- 23. REGISTRO_AUDITORIA
+-- 23. RESULTADO_COMPETENCIA (Puntajes por competencia del Cuestionario 3 COMPLETO)
+-- =============================================================================
+INSERT INTO resultado_competencia (cuestionario_id, modelo_competencia_id, puntaje_obtenido)
+VALUES
+    (3, 1, 9.00),
+    (3, 2, 8.00);
+
+-- Puntajes por factor del Cuestionario 3 (cada competencia es el promedio de sus factores)
+INSERT INTO resultado_factor (resultado_competencia_id, modelo_factor_id, puntaje_obtenido)
+VALUES
+    (1, 1, 9.50),
+    (1, 2, 8.50),
+    (2, 3, 8.00);
+
+-- =============================================================================
+-- 24. REGISTRO_AUDITORIA
 -- =============================================================================
 INSERT INTO registro_auditoria (consultor_id, fecha_hora, accion, entidad, entidad_id, detalle)
 VALUES
