@@ -155,6 +155,16 @@ class PreguntaControllerTests {
     }
 
     @Test
+    void postDevuelve400SiUnaPonderacionTieneItemNoPositivoOValorNegativo() throws Exception {
+        String itemNoPositivo = payloadValido("P1", "E1").replace("\"itemOpcionId\": " + itemFalsoId, "\"itemOpcionId\": 0");
+        assertThat(enviar("POST", "", itemNoPositivo).statusCode()).isEqualTo(400);
+
+        String valorNegativo = payloadValido("P2", "E2").replace("\"ponderacion\": 0.0", "\"ponderacion\": -1.0");
+        assertThat(enviar("POST", "", valorNegativo).statusCode()).isEqualTo(400);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM pregunta", Long.class)).isZero();
+    }
+
+    @Test
     void postDevuelve409SiNombreOEnunciadoYaExistenEnElMismoFactor() throws Exception {
         assertThat(enviar("POST", "", payloadValido("WBS", "¿Qué es WBS?")).statusCode()).isEqualTo(201);
 
