@@ -193,6 +193,28 @@ class PreguntaControllerTests {
         assertThat(enviar("POST", "", sinOpcion).statusCode()).isEqualTo(404);
     }
 
+    @Test
+    void postConActivaFalseCreaLaPreguntaInactiva() throws Exception {
+        HttpResponse<String> response = enviar("POST", "", conCampo(payloadValido("WBS", "¿Qué es WBS?"), "\"activa\": false"));
+
+        assertThat(response.statusCode()).isEqualTo(201);
+        long id = json.readTree(response.body()).path("id").asLong();
+        assertThat(json.readTree(response.body()).path("activa").asBoolean()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT activa FROM pregunta WHERE id = ?", Boolean.class, id)).isFalse();
+    }
+
+    @Test
+    void postDevuelve400SiLaDescripcionSuperaLos200Caracteres() throws Exception {
+        String body = payloadValido("WBS", "¿Qué es WBS?")
+                .replace("Descripción de prueba", "x".repeat(201));
+
+        HttpResponse<String> response = enviar("POST", "", body);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(response.body()).path("erroresValidacion").has("descripcion")).isTrue();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM pregunta", Long.class)).isZero();
+    }
+
     // ---------------------------------------------------------------- CU 20: listado y detalle
 
     @Test
@@ -235,7 +257,7 @@ class PreguntaControllerTests {
     // ---------------------------------------------------------------- CU 22: modificación
 
     @Test
-    void putModificaDatosYReemplazaPonderacionesConservandoElFactor() throws Exception {
+    void putModificaDatosSinPasarAMayusculasYReemplazaPonderacionesConservandoElFactor() throws Exception {
         long id = crear("WBS", "¿Qué es WBS?");
 
         HttpResponse<String> response = enviar("PUT", "/" + id,
@@ -244,12 +266,12 @@ class PreguntaControllerTests {
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode nodo = json.readTree(response.body());
         assertThat(nodo.path("id").asLong()).isEqualTo(id);
-        assertThat(nodo.path("nombre").asString()).isEqualTo("WBS ACTUALIZADA");
-        assertThat(nodo.path("enunciado").asString()).isEqualTo("¿QUÉ DEFINE LA WBS?");
+        assertThat(nodo.path("nombre").asString()).isEqualTo("wbs actualizada");
+        assertThat(nodo.path("enunciado").asString()).isEqualTo("¿qué define la wbs?");
         assertThat(nodo.path("factorId").asLong()).isEqualTo(factor.getId());
 
         Map<String, Object> fila = jdbc.queryForMap("SELECT nombre, factor_id FROM pregunta WHERE id = ?", id);
-        assertThat(fila.get("NOMBRE")).isEqualTo("WBS ACTUALIZADA");
+        assertThat(fila.get("NOMBRE")).isEqualTo("wbs actualizada");
         assertThat(((Number) fila.get("FACTOR_ID")).longValue()).isEqualTo(factor.getId());
 
         assertThat(ponderacionEnBase(id, itemVerdaderoId)).isEqualByComparingTo("7.5");
@@ -342,6 +364,40 @@ class PreguntaControllerTests {
     }
 
     @Test
+    void putConActivaFalseInactivaYSinActivaConservaElEstado() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+
+        HttpResponse<String> inactivar = enviar("PUT", "/" + id,
+                conCampo(payloadModificacion("WBS", "¿Qué es WBS?", "10", "0"), "\"activa\": false"));
+        assertThat(inactivar.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(inactivar.body()).path("activa").asBoolean()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT activa FROM pregunta WHERE id = ?", Boolean.class, id)).isFalse();
+
+        HttpResponse<String> sinActiva = enviar("PUT", "/" + id,
+                payloadModificacion("WBS", "¿Qué es WBS?", "10", "0"));
+        assertThat(sinActiva.statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT activa FROM pregunta WHERE id = ?", Boolean.class, id)).isFalse();
+
+        HttpResponse<String> filtradas = enviar("GET", "?activa=false", null);
+        assertThat(json.readTree(filtradas.body()).size()).isEqualTo(1);
+    }
+
+    @Test
+    void putDevuelve400SiLaDescripcionSuperaLos200Caracteres() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+
+        HttpResponse<String> response = enviar("PUT", "/" + id, conCampo(
+                payloadModificacion("WBS", "¿Qué es WBS?", "10", "0"), "\"descripcion\": \"" + "x".repeat(201) + "\""));
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        // El PUT valida también el @PathVariable: Spring lanza HandlerMethodValidationException y los
+        // errores salen agrupados por parámetro, no por campo; se verifica el mensaje.
+        assertThat(response.body()).contains("La descripción no puede superar los 200 caracteres.");
+        assertThat(jdbc.queryForObject("SELECT descripcion FROM pregunta WHERE id = ?", String.class, id))
+                .isEqualTo("Descripción de prueba");
+    }
+
+    @Test
     void putDevuelve404SiLaPreguntaNoExiste() throws Exception {
         assertThat(enviar("PUT", "/9999", payloadModificacion("X", "Y", "10", "0")).statusCode()).isEqualTo(404);
     }
@@ -425,6 +481,11 @@ class PreguntaControllerTests {
                 }
                 """.formatted(factor.getId(), opcionRespuestaId, nombre, enunciado,
                 itemVerdaderoId, ponderacionV, itemFalsoId, ponderacionF);
+    }
+
+    /** Agrega un campo JSON (p. ej. {@code "activa": false}) antes de las ponderaciones. */
+    private String conCampo(String payload, String campo) {
+        return payload.replace("\"ponderaciones\": [", campo + ",\n    \"ponderaciones\": [");
     }
 
     private HttpResponse<String> enviar(String metodo, String sufijo, String cuerpo) throws Exception {

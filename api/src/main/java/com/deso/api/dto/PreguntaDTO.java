@@ -48,6 +48,7 @@ public class PreguntaDTO {
     @Size(max = 255, message = "El enunciado no puede superar los 255 caracteres.")
     private String enunciado;
 
+    @Size(max = 200, message = "La descripción no puede superar los 200 caracteres.")
     private String descripcion;
 
     private Boolean activa;
