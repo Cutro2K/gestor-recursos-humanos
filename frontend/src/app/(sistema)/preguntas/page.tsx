@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import { EliminarPreguntaModal } from "@/components/preguntas/eliminar-pregunta-modal";
 import { ApiError } from "@/service/api";
 import {
   Competencia,
@@ -18,6 +20,11 @@ const TAMANO_PAGINA = 10;
 
 export default function PreguntasPage() {
   const { toast } = useToast();
+  const router = useRouter();
+
+  // Selección por radio button (Sel) para MODIFICAR (CU 22) / ELIMINAR (CU 23), según CU 20.
+  const [seleccionadaId, setSeleccionadaId] = useState<number | null>(null);
+  const [modalEliminarAbierto, setModalEliminarAbierto] = useState(false);
 
   const [competencias, setCompetencias] = useState<Competencia[]>([]);
   const [factores, setFactores] = useState<Factor[]>([]);
@@ -103,6 +110,7 @@ export default function PreguntasPage() {
       setHayMas(resultado.length > TAMANO_PAGINA);
       setPreguntas(resultado.slice(0, TAMANO_PAGINA));
       setPagina(nuevaPagina);
+      setSeleccionadaId(null);
     } catch (error) {
       const mensaje = error instanceof ApiError ? error.message : "Error al consultar preguntas.";
       toast({ title: mensaje});
@@ -125,6 +133,26 @@ export default function PreguntasPage() {
     cargarPreguntas(0, {});
   };
 
+  const preguntaSeleccionada = preguntas.find((p) => p.id === seleccionadaId) ?? null;
+
+  /** CU 20: MODIFICAR / ELIMINAR sin selección muestran el error de la especificación. */
+  const exigirSeleccion = (): ListadoPregunta | null => {
+    if (!preguntaSeleccionada) {
+      toast({ title: "Debe seleccionar una pregunta de la grilla para continuar." });
+      return null;
+    }
+    return preguntaSeleccionada;
+  };
+
+  const handleModificar = () => {
+    const pregunta = exigirSeleccion();
+    if (pregunta) router.push(`/preguntas/${pregunta.id}/editar`);
+  };
+
+  const handleEliminar = () => {
+    if (exigirSeleccion()) setModalEliminarAbierto(true);
+  };
+
   return (
     <Stack gap="lg">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -132,9 +160,17 @@ export default function PreguntasPage() {
           <h1 className="text-2xl font-semibold">Gestión de Preguntas</h1>
           <p className="text-sm opacity-75">Consultá, filtrá y administrá el banco de preguntas por factor.</p>
         </div>
-        <Link href="/preguntas/nueva">
-          <Button>Nueva pregunta</Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={handleModificar}>
+            Modificar
+          </Button>
+          <Button type="button" variant="destructive" onClick={handleEliminar}>
+            Eliminar
+          </Button>
+          <Link href="/preguntas/nueva">
+            <Button>Nueva pregunta</Button>
+          </Link>
+        </div>
       </div>
 
       {/* Filtros */}
@@ -225,6 +261,7 @@ export default function PreguntasPage() {
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--ui-border)]">
+                <th className="px-3 py-2 font-semibold">Sel</th>
                 <th className="px-3 py-2 font-semibold">Nombre</th>
                 <th className="px-3 py-2 font-semibold">Enunciado</th>
                 <th className="px-3 py-2 font-semibold">Competencia</th>
@@ -235,7 +272,22 @@ export default function PreguntasPage() {
             </thead>
             <tbody>
               {preguntas.map((p) => (
-                <tr key={p.id} className="border-b border-[var(--ui-border)] last:border-b-0">
+                <tr
+                  key={p.id}
+                  onClick={() => setSeleccionadaId(p.id)}
+                  className={`cursor-pointer border-b border-[var(--ui-border)] last:border-b-0 ${
+                    seleccionadaId === p.id ? "bg-[var(--ui-surface-muted,rgba(59,130,246,0.08))]" : ""
+                  }`}
+                >
+                  <td className="px-3 py-2">
+                    <input
+                      type="radio"
+                      name="pregunta-seleccionada"
+                      aria-label={`Seleccionar ${p.nombre}`}
+                      checked={seleccionadaId === p.id}
+                      onChange={() => setSeleccionadaId(p.id)}
+                    />
+                  </td>
                   <td className="px-3 py-2 font-medium">{p.nombre}</td>
                   <td className="px-3 py-2">{p.enunciado}</td>
                   <td className="px-3 py-2">{p.nombreCompetencia}</td>
@@ -268,6 +320,16 @@ export default function PreguntasPage() {
           </div>
         </div>
       </Surface>
+
+      <EliminarPreguntaModal
+        open={modalEliminarAbierto}
+        pregunta={preguntaSeleccionada}
+        onClose={() => setModalEliminarAbierto(false)}
+        onEliminada={() => {
+          setSeleccionadaId(null);
+          cargarPreguntas(pagina);
+        }}
+      />
     </Stack>
   );
 }
