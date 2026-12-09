@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -121,7 +121,7 @@ public class GestorPreguntas {
         }
 
         Pregunta guardada = preguntaDAO.guardar(nuevaPregunta);
-        return mapearAPreguntaDTO(guardada, datos.getPonderaciones());
+        return mapearAPreguntaDTO(guardada);
     }
 
     public List<ListadoPreguntaDTO> buscarConFiltros(
@@ -144,11 +144,7 @@ public class GestorPreguntas {
             throw new IllegalArgumentException("El ID de la pregunta no puede ser nulo.");
         }
 
-        Pregunta pregunta = obtenerActivaPorId(id);
-        List<PonderacionDTO> ponderaciones = preguntaDAO.buscarPonderaciones(List.of(pregunta.getId())).stream()
-                .map(pio -> new PonderacionDTO(pio.getItemOpcion().getId(), pio.getPonderacion()))
-                .toList();
-        return mapearAPreguntaDTO(pregunta, ponderaciones);
+        return mapearAPreguntaDTO(obtenerActivaPorId(id));
     }
 
     @Transactional
@@ -194,23 +190,21 @@ public class GestorPreguntas {
         existente.setDescripcion(descripcionNueva);
         existente.setOpcionRespuesta(opcion);
 
-        Pregunta guardada = preguntaDAO.guardar(existente);
+        // Reemplazar ponderaciones por la colección (cascade + orphanRemoval). Primero se vacía y se
+        // sincroniza (flush en guardar) para que los DELETE de pregunta_item_opcion salgan antes que los
+        // INSERT: si se conserva un ítem, la PK compuesta (pregunta_id, item_opcion_id) se repite.
+        existente.getPonderaciones().clear();
+        preguntaDAO.guardar(existente);
 
-        // Reemplazar ponderaciones en pregunta_item_opcion
-        preguntaDAO.eliminarPonderacionesPorPregunta(guardada.getId());
-
-        List<PreguntaItemOpcion> nuevasPonderaciones = new ArrayList<>();
         for (ItemOpcion item : opcion.getItems()) {
-            BigDecimal valor = ponderacionesPorItem.get(item.getId());
-            nuevasPonderaciones.add(new PreguntaItemOpcion(
-                    new PreguntaItemOpcionId(guardada.getId(), item.getId()), guardada, item, valor));
+            existente.getPonderaciones().add(new PreguntaItemOpcion(
+                    new PreguntaItemOpcionId(existente.getId(), item.getId()),
+                    existente,
+                    item,
+                    ponderacionesPorItem.get(item.getId())));
         }
-        preguntaDAO.guardarPonderaciones(nuevasPonderaciones);
-
-        List<PonderacionDTO> ponderacionesDTO = nuevasPonderaciones.stream()
-                .map(pio -> new PonderacionDTO(pio.getItemOpcion().getId(), pio.getPonderacion()))
-                .toList();
-        return mapearAPreguntaDTO(guardada, ponderacionesDTO);
+        Pregunta guardada = preguntaDAO.guardar(existente);
+        return mapearAPreguntaDTO(guardada);
     }
 
     @Transactional
@@ -307,7 +301,13 @@ public class GestorPreguntas {
         return recortado.isEmpty() ? null : recortado;
     }
 
-    private PreguntaDTO mapearAPreguntaDTO(Pregunta pregunta, List<PonderacionDTO> ponderaciones) {
+    private PreguntaDTO mapearAPreguntaDTO(Pregunta pregunta) {
+        List<PonderacionDTO> ponderaciones = pregunta.getPonderaciones().stream()
+                .sorted(Comparator.comparing(
+                        (PreguntaItemOpcion pio) -> pio.getItemOpcion().getOrden(),
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(pio -> new PonderacionDTO(pio.getItemOpcion().getId(), pio.getPonderacion()))
+                .toList();
         return new PreguntaDTO(
                 pregunta.getId(),
                 pregunta.getFactor().getCompetencia().getId(),

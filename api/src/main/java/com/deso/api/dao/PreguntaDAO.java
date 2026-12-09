@@ -40,10 +40,6 @@ public interface PreguntaDAO {
     /** Ponderaciones que otorga cada ítem de opción en esas preguntas (pregunta_item_opcion). */
     List<PreguntaItemOpcion> buscarPonderaciones(Collection<Long> preguntaIds);
 
-    void eliminarPonderacionesPorPregunta(Long preguntaId);
-
-    void guardarPonderaciones(List<PreguntaItemOpcion> ponderaciones);
-
     /** Baja lógica (CU 23): marca la pregunta como eliminada e inactiva. */
     void eliminarLogicamente(Long id);
 }

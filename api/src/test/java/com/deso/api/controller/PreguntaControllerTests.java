@@ -206,7 +206,16 @@ class PreguntaControllerTests {
 
         HttpResponse<String> ok = enviar("GET", "/" + id, null);
         assertThat(ok.statusCode()).isEqualTo(200);
-        assertThat(json.readTree(ok.body()).path("nombre").asString()).isEqualTo("WBS");
+        JsonNode nodo = json.readTree(ok.body());
+        assertThat(nodo.path("nombre").asString()).isEqualTo("WBS");
+        assertThat(nodo.path("competenciaId").asLong()).isEqualTo(competencia.getId());
+        assertThat(nodo.path("factorId").asLong()).isEqualTo(factor.getId());
+        JsonNode ponderaciones = nodo.path("ponderaciones");
+        assertThat(ponderaciones.size()).isEqualTo(2);
+        assertThat(ponderaciones.get(0).path("itemOpcionId").asLong()).isEqualTo(itemVerdaderoId);
+        assertThat(ponderaciones.get(0).path("ponderacion").decimalValue()).isEqualByComparingTo("10");
+        assertThat(ponderaciones.get(1).path("itemOpcionId").asLong()).isEqualTo(itemFalsoId);
+        assertThat(ponderaciones.get(1).path("ponderacion").decimalValue()).isEqualByComparingTo("0");
 
         assertThat(enviar("GET", "/9999", null).statusCode()).isEqualTo(404);
     }
@@ -235,6 +244,43 @@ class PreguntaControllerTests {
         assertThat(ponderacionEnBase(id, itemFalsoId)).isEqualByComparingTo("2.5");
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM pregunta_item_opcion WHERE pregunta_id = ?", Long.class, id)).isEqualTo(2L);
+    }
+
+    @Test
+    void putConOtraOpcionDeRespuestaBorraLasPonderacionesAnterioresYCreaLasNuevas() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+        jdbc.update("INSERT INTO opcion_respuesta (nombre, descripcion, eliminada) VALUES ('ESCALA', 'Escala', FALSE)");
+        Long escalaId = jdbc.queryForObject("SELECT id FROM opcion_respuesta WHERE nombre = 'ESCALA'", Long.class);
+        jdbc.update("INSERT INTO item_opcion (opcion_respuesta_id, orden, descripcion) VALUES (?, 1, 'Nunca')", escalaId);
+        jdbc.update("INSERT INTO item_opcion (opcion_respuesta_id, orden, descripcion) VALUES (?, 2, 'A veces')", escalaId);
+        jdbc.update("INSERT INTO item_opcion (opcion_respuesta_id, orden, descripcion) VALUES (?, 3, 'Siempre')", escalaId);
+        Long nunca = jdbc.queryForObject("SELECT id FROM item_opcion WHERE descripcion = 'Nunca'", Long.class);
+        Long aVeces = jdbc.queryForObject("SELECT id FROM item_opcion WHERE descripcion = 'A veces'", Long.class);
+        Long siempre = jdbc.queryForObject("SELECT id FROM item_opcion WHERE descripcion = 'Siempre'", Long.class);
+
+        HttpResponse<String> response = enviar("PUT", "/" + id, """
+                {
+                    "factorId": %d,
+                    "opcionRespuestaId": %d,
+                    "nombre": "WBS",
+                    "enunciado": "¿Qué es WBS?",
+                    "ponderaciones": [
+                        {"itemOpcionId": %d, "ponderacion": 0},
+                        {"itemOpcionId": %d, "ponderacion": 4},
+                        {"itemOpcionId": %d, "ponderacion": 6}
+                    ]
+                }
+                """.formatted(factor.getId(), escalaId, nunca, aVeces, siempre));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pregunta_item_opcion WHERE pregunta_id = ?", Long.class, id)).isEqualTo(3L);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pregunta_item_opcion WHERE pregunta_id = ? AND item_opcion_id IN (?, ?)",
+                Long.class, id, itemVerdaderoId, itemFalsoId)).isZero();
+        assertThat(ponderacionEnBase(id, siempre)).isEqualByComparingTo("6");
+        assertThat(jdbc.queryForObject("SELECT opcion_respuesta_id FROM pregunta WHERE id = ?", Long.class, id))
+                .isEqualTo(escalaId);
     }
 
     @Test

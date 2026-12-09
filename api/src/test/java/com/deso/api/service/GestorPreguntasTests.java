@@ -35,7 +35,9 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -113,15 +115,21 @@ class GestorPreguntasTests {
                 new PreguntaItemOpcionId(100L, 10L), preguntaBase, item1, new BigDecimal("7.00"));
         PreguntaItemOpcion pio2 = new PreguntaItemOpcion(
                 new PreguntaItemOpcionId(100L, 11L), preguntaBase, item2, new BigDecimal("3.00"));
+        // Desordenadas a propósito: el DTO las devuelve según el orden del ítem.
+        preguntaBase.getPonderaciones().addAll(List.of(pio2, pio1));
 
         when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
-        when(preguntaDAO.buscarPonderaciones(List.of(100L))).thenReturn(List.of(pio1, pio2));
 
         PreguntaDTO resultado = gestorPreguntas.buscarPorId(100L);
 
         assertEquals(100L, resultado.getId());
+        assertEquals(1L, resultado.getCompetenciaId());
+        assertEquals(2L, resultado.getFactorId());
         assertEquals("PREG 1", resultado.getNombre());
         assertEquals(2, resultado.getPonderaciones().size());
+        assertEquals(10L, resultado.getPonderaciones().get(0).getItemOpcionId());
+        assertEquals(0, new BigDecimal("7.00").compareTo(resultado.getPonderaciones().get(0).getPonderacion()));
+        assertEquals(11L, resultado.getPonderaciones().get(1).getItemOpcionId());
     }
 
     @Test
@@ -154,8 +162,32 @@ class GestorPreguntasTests {
         assertEquals("PREG ACTUALIZADA", resultado.getNombre());
         assertEquals("NUEVO ENUNCIADO", resultado.getEnunciado());
         assertEquals("NUEVA DESC", resultado.getDescripcion());
-        verify(preguntaDAO).eliminarPonderacionesPorPregunta(100L);
-        verify(preguntaDAO).guardarPonderaciones(anyList());
+        assertEquals(2, resultado.getPonderaciones().size());
+
+        // Las ponderaciones se reemplazan en la colección de la entidad (cascade + orphanRemoval).
+        assertEquals(2, preguntaBase.getPonderaciones().size());
+        assertEquals(new PreguntaItemOpcionId(100L, 10L), preguntaBase.getPonderaciones().get(0).getId());
+        assertEquals(0, new BigDecimal("6.00").compareTo(preguntaBase.getPonderaciones().get(0).getPonderacion()));
+        assertEquals(new PreguntaItemOpcionId(100L, 11L), preguntaBase.getPonderaciones().get(1).getId());
+        verify(preguntaDAO, times(2)).guardar(preguntaBase);
+    }
+
+    @Test
+    void actualizar_conservaLaPreguntaComoDuenaDeLasNuevasPonderacionesYDescartaLasAnteriores() {
+        PreguntaItemOpcion anterior = new PreguntaItemOpcion(
+                new PreguntaItemOpcionId(100L, 10L), preguntaBase, item1, new BigDecimal("10.00"));
+        preguntaBase.getPonderaciones().add(anterior);
+
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+        when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        gestorPreguntas.actualizar(crearDtoValido());
+
+        assertFalse(preguntaBase.getPonderaciones().contains(anterior));
+        assertTrue(preguntaBase.getPonderaciones().stream().allMatch(p -> p.getPregunta() == preguntaBase));
     }
 
     @Test

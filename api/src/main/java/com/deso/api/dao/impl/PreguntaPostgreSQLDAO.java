@@ -151,27 +151,6 @@ public class PreguntaPostgreSQLDAO implements PreguntaDAO {
 
     @Override
     @Transactional
-    public void eliminarPonderacionesPorPregunta(Long preguntaId) {
-        if (preguntaId == null) {
-            return;
-        }
-        entityManager.createQuery("DELETE FROM PreguntaItemOpcion pio WHERE pio.id.preguntaId = :preguntaId")
-                .setParameter("preguntaId", preguntaId)
-                .executeUpdate();
-        entityManager.flush();
-    }
-
-    @Override
-    @Transactional
-    public void guardarPonderaciones(List<PreguntaItemOpcion> ponderaciones) {
-        for (PreguntaItemOpcion pio : ponderaciones) {
-            entityManager.persist(pio);
-        }
-        entityManager.flush();
-    }
-
-    @Override
-    @Transactional
     public void eliminarLogicamente(Long id) {
         if (id == null) {
             return;
