@@ -1,141 +1,359 @@
 package com.deso.api.controller;
 
-import com.deso.api.dto.PonderacionItemDTO;
-import com.deso.api.dto.PreguntaDTO;
-import com.deso.api.exception.GlobalExceptionHandler;
-import com.deso.api.exception.RecursoDuplicadoException;
-import com.deso.api.exception.RecursoNoEncontradoException;
+import com.deso.api.dao.CompetenciaDAO;
+import com.deso.api.dao.ConsultorDAO;
+import com.deso.api.dao.FactorDAO;
+import com.deso.api.model.entity.Competencia;
+import com.deso.api.model.entity.Consultor;
+import com.deso.api.model.entity.Factor;
+import com.deso.api.model.enums.TipoCompetencia;
 import com.deso.api.security.EmisorTokens;
 import com.deso.api.service.GestorAutenticacion;
-import com.deso.api.service.GestorPreguntas;
-import tools.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.Map;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.assertj.core.api.Assertions.assertThat;
 
-@ExtendWith(MockitoExtension.class)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.datasource.url=jdbc:h2:mem:preguntas-controller-tests",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+        "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.show-sql=false",
+        "logging.file.name=target/preguntas-controller-tests.log"
+})
 class PreguntaControllerTests {
 
-    private MockMvc mockMvc;
+    private static final HttpClient CLIENTE = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    @LocalServerPort
+    private int puerto;
 
-    @Mock
-    private GestorPreguntas gestorPreguntas;
+    @Autowired
+    private CompetenciaDAO competenciaDAO;
 
-    @Mock
+    @Autowired
+    private FactorDAO factorDAO;
+
+    @Autowired
+    private ConsultorDAO consultorDAO;
+
+    @Autowired
     private EmisorTokens emisorTokens;
 
-    @InjectMocks
-    private PreguntaController preguntaController;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private JsonMapper json;
+
+    private Competencia competencia;
+    private Factor factor;
+    private Long opcionRespuestaId;
+    private Long itemVerdaderoId;
+    private Long itemFalsoId;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(preguntaController)
-                .setControllerAdvice(new GlobalExceptionHandler())
-                .build();
+        limpiarBase();
+        competencia = competenciaDAO.guardar(
+                new Competencia(null, "COMP-01", "Gestión de proyectos", null, TipoCompetencia.TECNICA, false));
+        factor = factorDAO.guardar(
+                new Factor(null, competencia, "FAC-01", "Alcance", 1, null, false));
+
+        jdbc.update("INSERT INTO opcion_respuesta (nombre, descripcion, eliminada) VALUES ('VERDADERO_FALSO', 'V/F', FALSE)");
+        opcionRespuestaId = jdbc.queryForObject("SELECT id FROM opcion_respuesta WHERE nombre = 'VERDADERO_FALSO'", Long.class);
+
+        jdbc.update("INSERT INTO item_opcion (opcion_respuesta_id, orden, descripcion) VALUES (?, 1, 'Verdadero')", opcionRespuestaId);
+        jdbc.update("INSERT INTO item_opcion (opcion_respuesta_id, orden, descripcion) VALUES (?, 2, 'Falso')", opcionRespuestaId);
+        itemVerdaderoId = jdbc.queryForObject("SELECT id FROM item_opcion WHERE descripcion = 'Verdadero'", Long.class);
+        itemFalsoId = jdbc.queryForObject("SELECT id FROM item_opcion WHERE descripcion = 'Falso'", Long.class);
+    }
+
+    @AfterEach
+    void limpiarBase() {
+        jdbc.update("delete from registro_auditoria");
+        jdbc.update("delete from pregunta_item_opcion");
+        jdbc.update("delete from pregunta");
+        jdbc.update("delete from item_opcion");
+        jdbc.update("delete from opcion_respuesta");
+        jdbc.update("delete from factor");
+        jdbc.update("delete from competencia");
+        jdbc.update("delete from consultor");
+    }
+
+    // ---------------------------------------------------------------- CU 21: alta
+
+    @Test
+    void postCreaPreguntaConPonderacionesYDevuelve201ConLocation() throws Exception {
+        HttpResponse<String> response = enviar("POST", "", payloadValido("WBS y Alcance", "¿La WBS define el alcance?"));
+
+        assertThat(response.statusCode()).isEqualTo(201);
+        JsonNode nodo = json.readTree(response.body());
+        long id = nodo.path("id").asLong();
+        assertThat(id).isPositive();
+        assertThat(response.headers().firstValue("Location")).hasValue("/api/preguntas/" + id);
+        assertThat(nodo.path("nombre").asString()).isEqualTo("WBS y Alcance");
+        assertThat(nodo.path("activa").asBoolean()).isTrue();
+
+        Long cantPonderaciones = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pregunta_item_opcion WHERE pregunta_id = ?", Long.class, id);
+        assertThat(cantPonderaciones).isEqualTo(2L);
     }
 
     @Test
-    void obtenerPorId_existente_devuelve200() throws Exception {
-        PreguntaDTO dto = crearDtoValido();
-        when(gestorPreguntas.buscarPorId(100L)).thenReturn(dto);
+    void postDevuelve400SiFaltanCamposObligatorios() throws Exception {
+        HttpResponse<String> response = enviar("POST", "", """
+                {"factorId": null, "opcionRespuestaId": null, "nombre": "", "enunciado": "", "ponderaciones": []}
+                """);
 
-        mockMvc.perform(get("/api/preguntas/100"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(100))
-                .andExpect(jsonPath("$.nombre").value("PREG 1"));
+        assertThat(response.statusCode()).isEqualTo(400);
+        JsonNode errores = json.readTree(response.body()).path("erroresValidacion");
+        assertThat(errores.has("factorId")).isTrue();
+        assertThat(errores.has("opcionRespuestaId")).isTrue();
+        assertThat(errores.has("nombre")).isTrue();
+        assertThat(errores.has("enunciado")).isTrue();
+        assertThat(errores.has("ponderaciones")).isTrue();
     }
 
     @Test
-    void obtenerPorId_inexistente_devuelve404() throws Exception {
-        when(gestorPreguntas.buscarPorId(999L))
-                .thenThrow(new RecursoNoEncontradoException("No se encontró la pregunta con ID 999."));
+    void postDevuelve400SiFaltaPonderacionDeAlgunItem() throws Exception {
+        String body = """
+                {
+                    "factorId": %d,
+                    "opcionRespuestaId": %d,
+                    "nombre": "Pregunta Incompleta",
+                    "enunciado": "¿Falta un ítem?",
+                    "ponderaciones": [
+                        {"itemOpcionId": %d, "ponderacion": 10.0}
+                    ]
+                }
+                """.formatted(factor.getId(), opcionRespuestaId, itemVerdaderoId);
 
-        mockMvc.perform(get("/api/preguntas/999"))
-                .andExpect(status().isNotFound());
+        assertThat(enviar("POST", "", body).statusCode()).isEqualTo(400);
     }
 
     @Test
-    void modificar_datosValidos_devuelve200() throws Exception {
-        PreguntaDTO dto = crearDtoValido();
-        when(gestorPreguntas.actualizar(any(PreguntaDTO.class))).thenReturn(dto);
+    void postDevuelve409SiNombreOEnunciadoYaExistenEnElMismoFactor() throws Exception {
+        assertThat(enviar("POST", "", payloadValido("WBS", "¿Qué es WBS?")).statusCode()).isEqualTo(201);
 
-        mockMvc.perform(put("/api/preguntas/100")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(dto)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(100))
-                .andExpect(jsonPath("$.nombre").value("PREG 1"));
+        assertThat(enviar("POST", "", payloadValido("wbs", "¿Otro enunciado?")).statusCode()).isEqualTo(409);
+        assertThat(enviar("POST", "", payloadValido("Otro nombre", "¿qué es wbs?")).statusCode()).isEqualTo(409);
     }
 
     @Test
-    void modificar_nombreDuplicado_devuelve409() throws Exception {
-        PreguntaDTO dto = crearDtoValido();
-        when(gestorPreguntas.actualizar(any(PreguntaDTO.class)))
-                .thenThrow(new RecursoDuplicadoException("nombre", "Ya existe una pregunta con ese nombre."));
+    void postDevuelve404SiFactorOOpcionNoExisten() throws Exception {
+        String sinFactor = payloadValido("P1", "E1").replace("\"factorId\": " + factor.getId(), "\"factorId\": 9999");
+        assertThat(enviar("POST", "", sinFactor).statusCode()).isEqualTo(404);
 
-        mockMvc.perform(put("/api/preguntas/100")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(dto)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.erroresValidacion.nombre").exists());
+        String sinOpcion = payloadValido("P2", "E2").replace("\"opcionRespuestaId\": " + opcionRespuestaId, "\"opcionRespuestaId\": 9999");
+        assertThat(enviar("POST", "", sinOpcion).statusCode()).isEqualTo(404);
+    }
+
+    // ---------------------------------------------------------------- CU 20: listado y detalle
+
+    @Test
+    void getListarFiltraPorCompetenciaFactorYNombre() throws Exception {
+        assertThat(enviar("POST", "", payloadValido("WBS y Alcance", "¿Define alcance?")).statusCode()).isEqualTo(201);
+        assertThat(enviar("POST", "", payloadValido("Línea Base", "¿Requiere línea base?")).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> response = enviar(
+                "GET", "?competenciaId=" + competencia.getId() + "&factorId=" + factor.getId() + "&nombre=wbs", null);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode nodo = json.readTree(response.body());
+        assertThat(nodo.isArray()).isTrue();
+        assertThat(nodo.size()).isEqualTo(1);
+        assertThat(nodo.get(0).path("nombre").asString()).isEqualTo("WBS y Alcance");
+        assertThat(nodo.get(0).path("nombreFactor").asString()).isEqualTo("Alcance");
+        assertThat(nodo.get(0).path("nombreCompetencia").asString()).isEqualTo("Gestión de proyectos");
     }
 
     @Test
-    void eliminar_conSesionConsultor_devuelve204() throws Exception {
-        when(emisorTokens.leerAccess("token-valido"))
-                .thenReturn(Optional.of(new EmisorTokens.DatosAccess(5L, "5", GestorAutenticacion.ROL_CONSULTOR)));
+    void getPorIdDevuelveLaPreguntaO404() throws Exception {
+        long id = crear("WBS", "¿Enunciado?");
 
-        mockMvc.perform(delete("/api/preguntas/100")
-                        .cookie(new Cookie(AuthController.COOKIE_ACCESS, "token-valido")))
-                .andExpect(status().isNoContent());
+        HttpResponse<String> ok = enviar("GET", "/" + id, null);
+        assertThat(ok.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(ok.body()).path("nombre").asString()).isEqualTo("WBS");
 
-        verify(gestorPreguntas).eliminarLogicamente(100L, 5L);
+        assertThat(enviar("GET", "/9999", null).statusCode()).isEqualTo(404);
+    }
+
+    // ---------------------------------------------------------------- CU 22: modificación
+
+    @Test
+    void putModificaDatosYReemplazaPonderacionesConservandoElFactor() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+
+        HttpResponse<String> response = enviar("PUT", "/" + id,
+                payloadModificacion("wbs actualizada", "¿qué define la wbs?", "7.5", "2.5"));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode nodo = json.readTree(response.body());
+        assertThat(nodo.path("id").asLong()).isEqualTo(id);
+        assertThat(nodo.path("nombre").asString()).isEqualTo("WBS ACTUALIZADA");
+        assertThat(nodo.path("enunciado").asString()).isEqualTo("¿QUÉ DEFINE LA WBS?");
+        assertThat(nodo.path("factorId").asLong()).isEqualTo(factor.getId());
+
+        Map<String, Object> fila = jdbc.queryForMap("SELECT nombre, factor_id FROM pregunta WHERE id = ?", id);
+        assertThat(fila.get("NOMBRE")).isEqualTo("WBS ACTUALIZADA");
+        assertThat(((Number) fila.get("FACTOR_ID")).longValue()).isEqualTo(factor.getId());
+
+        assertThat(ponderacionEnBase(id, itemVerdaderoId)).isEqualByComparingTo("7.5");
+        assertThat(ponderacionEnBase(id, itemFalsoId)).isEqualByComparingTo("2.5");
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM pregunta_item_opcion WHERE pregunta_id = ?", Long.class, id)).isEqualTo(2L);
     }
 
     @Test
-    void eliminar_sinSesion_devuelve401() throws Exception {
-        when(emisorTokens.leerAccess(null)).thenReturn(Optional.empty());
+    void putDevuelve409SiElNombreLoUsaOtraPreguntaDelFactor() throws Exception {
+        crear("WBS", "¿Qué es WBS?");
+        long otra = crear("Línea base", "¿Qué es la línea base?");
 
-        mockMvc.perform(delete("/api/preguntas/100"))
-                .andExpect(status().isUnauthorized());
+        HttpResponse<String> response = enviar("PUT", "/" + otra,
+                payloadModificacion("wbs", "¿Qué es la línea base?", "10", "0"));
+
+        assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(json.readTree(response.body()).path("erroresValidacion").has("nombre")).isTrue();
     }
 
-    private PreguntaDTO crearDtoValido() {
-        return new PreguntaDTO(
-                100L,
-                1L,
-                2L,
-                3L,
-                "PREG 1",
-                "ENUNCIADO DE PRUEBA",
-                "DESCRIPCION",
-                true,
-                List.of(
-                        new PonderacionItemDTO(10L, new BigDecimal("6.00")),
-                        new PonderacionItemDTO(11L, new BigDecimal("4.00"))
-                )
-        );
+    @Test
+    void putDevuelve400SiLasPonderacionesNoSumanDiez() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+
+        HttpResponse<String> response = enviar("PUT", "/" + id,
+                payloadModificacion("WBS", "¿Qué es WBS?", "5", "3"));
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(ponderacionEnBase(id, itemVerdaderoId)).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void putDevuelve404SiLaPreguntaNoExiste() throws Exception {
+        assertThat(enviar("PUT", "/9999", payloadModificacion("X", "Y", "10", "0")).statusCode()).isEqualTo(404);
+    }
+
+    // ---------------------------------------------------------------- CU 23: baja
+
+    @Test
+    void deleteDaDeBajaLogicaYRegistraAuditoria() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+        Consultor consultor = consultorDAO.guardar(new Consultor(
+                null, "consultor_cu23", "Ana", "Gómez", "cu23@capitalhumano.test", true,
+                LocalDateTime.of(2026, 4, 1, 9, 0)));
+        String token = emisorTokens.emitirAccess(
+                String.valueOf(consultor.getId()), GestorAutenticacion.ROL_CONSULTOR, Instant.now().plusSeconds(300));
+
+        assertThat(enviar("DELETE", "/" + id, null, token).statusCode()).isEqualTo(204);
+
+        Map<String, Object> fila = jdbc.queryForMap("SELECT activa, eliminada FROM pregunta WHERE id = ?", id);
+        assertThat(fila.get("ELIMINADA")).isEqualTo(true);
+        assertThat(fila.get("ACTIVA")).isEqualTo(false);
+
+        Map<String, Object> auditoria = jdbc.queryForMap(
+                "select consultor_id, accion, entidad, entidad_id from registro_auditoria");
+        assertThat(((Number) auditoria.get("CONSULTOR_ID")).longValue()).isEqualTo(consultor.getId());
+        assertThat(auditoria.get("ACCION")).isEqualTo("BAJA");
+        assertThat(auditoria.get("ENTIDAD")).isEqualTo("PREGUNTA");
+        assertThat(((Number) auditoria.get("ENTIDAD_ID")).longValue()).isEqualTo(id);
+
+        assertThat(enviar("GET", "/" + id, null).statusCode()).isEqualTo(404);
+        assertThat(json.readTree(enviar("GET", "", null).body()).size()).isZero();
+    }
+
+    @Test
+    void deleteSinSesionDevuelve401YNoDaDeBaja() throws Exception {
+        long id = crear("WBS", "¿Qué es WBS?");
+
+        assertThat(enviar("DELETE", "/" + id, null).statusCode()).isEqualTo(401);
+        assertThat(jdbc.queryForObject("SELECT eliminada FROM pregunta WHERE id = ?", Boolean.class, id)).isFalse();
+        assertThat(jdbc.queryForObject("select count(*) from registro_auditoria", Integer.class)).isZero();
+    }
+
+    private long crear(String nombre, String enunciado) throws Exception {
+        HttpResponse<String> creada = enviar("POST", "", payloadValido(nombre, enunciado));
+        assertThat(creada.statusCode()).isEqualTo(201);
+        return json.readTree(creada.body()).path("id").asLong();
+    }
+
+    private BigDecimal ponderacionEnBase(long preguntaId, long itemId) {
+        return jdbc.queryForObject(
+                "SELECT ponderacion FROM pregunta_item_opcion WHERE pregunta_id = ? AND item_opcion_id = ?",
+                BigDecimal.class, preguntaId, itemId);
+    }
+
+    private String payloadValido(String nombre, String enunciado) {
+        return """
+                {
+                    "factorId": %d,
+                    "opcionRespuestaId": %d,
+                    "nombre": "%s",
+                    "enunciado": "%s",
+                    "descripcion": "Descripción de prueba",
+                    "ponderaciones": [
+                        {"itemOpcionId": %d, "ponderacion": 10.0},
+                        {"itemOpcionId": %d, "ponderacion": 0.0}
+                    ]
+                }
+                """.formatted(factor.getId(), opcionRespuestaId, nombre, enunciado, itemVerdaderoId, itemFalsoId);
+    }
+
+    private String payloadModificacion(String nombre, String enunciado, String ponderacionV, String ponderacionF) {
+        return """
+                {
+                    "factorId": %d,
+                    "opcionRespuestaId": %d,
+                    "nombre": "%s",
+                    "enunciado": "%s",
+                    "ponderaciones": [
+                        {"itemOpcionId": %d, "ponderacion": %s},
+                        {"itemOpcionId": %d, "ponderacion": %s}
+                    ]
+                }
+                """.formatted(factor.getId(), opcionRespuestaId, nombre, enunciado,
+                itemVerdaderoId, ponderacionV, itemFalsoId, ponderacionF);
+    }
+
+    private HttpResponse<String> enviar(String metodo, String sufijo, String cuerpo) throws Exception {
+        return enviar(metodo, sufijo, cuerpo, null);
+    }
+
+    private HttpResponse<String> enviar(String metodo, String sufijo, String cuerpo, String accessToken) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + puerto + "/api/preguntas" + sufijo))
+                .timeout(Duration.ofSeconds(10))
+                .header("Accept", "application/json");
+        if (accessToken != null) {
+            builder.header("Cookie", AuthController.COOKIE_ACCESS + "=" + accessToken);
+        }
+        if (cuerpo == null) {
+            builder.method(metodo, HttpRequest.BodyPublishers.noBody());
+        } else {
+            builder.header("Content-Type", "application/json")
+                    .method(metodo, HttpRequest.BodyPublishers.ofString(cuerpo, StandardCharsets.UTF_8));
+        }
+        return CLIENTE.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 }

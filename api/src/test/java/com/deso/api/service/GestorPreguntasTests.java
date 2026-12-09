@@ -2,9 +2,10 @@ package com.deso.api.service;
 
 import com.deso.api.dao.AuditoriaDAO;
 import com.deso.api.dao.ConsultorDAO;
+import com.deso.api.dao.FactorDAO;
 import com.deso.api.dao.OpcionRespuestaDAO;
 import com.deso.api.dao.PreguntaDAO;
-import com.deso.api.dto.PonderacionItemDTO;
+import com.deso.api.dto.PonderacionDTO;
 import com.deso.api.dto.PreguntaDTO;
 import com.deso.api.exception.CredencialesInvalidasException;
 import com.deso.api.exception.RecursoActualmenteEliminadoException;
@@ -44,6 +45,9 @@ class GestorPreguntasTests {
 
     @Mock
     private PreguntaDAO preguntaDAO;
+
+    @Mock
+    private FactorDAO factorDAO;
 
     @Mock
     private OpcionRespuestaDAO opcionRespuestaDAO;
@@ -169,8 +173,8 @@ class GestorPreguntasTests {
     void actualizar_ponderacionesNoSumanDiez_lanzaIllegalArgument() {
         PreguntaDTO dto = crearDtoValido();
         dto.setPonderaciones(List.of(
-                new PonderacionItemDTO(10L, new BigDecimal("5.00")),
-                new PonderacionItemDTO(11L, new BigDecimal("3.00"))
+                new PonderacionDTO(10L, new BigDecimal("5.00")),
+                new PonderacionDTO(11L, new BigDecimal("3.00"))
         ));
 
         when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
@@ -223,8 +227,8 @@ class GestorPreguntasTests {
                 "nueva desc",
                 true,
                 List.of(
-                        new PonderacionItemDTO(10L, new BigDecimal("6.00")),
-                        new PonderacionItemDTO(11L, new BigDecimal("4.00"))
+                        new PonderacionDTO(10L, new BigDecimal("6.00")),
+                        new PonderacionDTO(11L, new BigDecimal("4.00"))
                 )
         );
     }

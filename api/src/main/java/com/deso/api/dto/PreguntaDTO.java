@@ -13,6 +13,10 @@ import lombok.Setter;
 
 import java.util.List;
 
+/**
+ * Pregunta del banco (CU 20 a CU 23). Se usa para el alta (POST), el detalle (GET /{id}) y la
+ * modificación (PUT /{id}). {@code competenciaId} es solo de salida: la competencia se deduce del factor.
+ */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -23,24 +27,25 @@ public class PreguntaDTO {
 
     private Long competenciaId;
 
+    @NotNull(message = "El factor es obligatorio.")
     private Long factorId;
 
     @NotNull(message = "La opción de respuesta es obligatoria.")
     @Positive(message = "El ID de la opción de respuesta debe ser positivo.")
     private Long opcionRespuestaId;
 
-    @NotBlank(message = "El nombre de la pregunta es obligatorio.")
+    @NotBlank(message = "El nombre es obligatorio.")
     @Size(max = 50, message = "El nombre no puede superar los 50 caracteres.")
     private String nombre;
 
-    @NotBlank(message = "La pregunta (enunciado) es obligatoria.")
-    @Size(max = 255, message = "La pregunta no puede superar los 255 caracteres.")
+    @NotBlank(message = "El enunciado es obligatorio.")
+    @Size(max = 255, message = "El enunciado no puede superar los 255 caracteres.")
     private String enunciado;
 
     private String descripcion;
 
     private Boolean activa;
 
-    @NotEmpty(message = "Debe ingresar las ponderaciones de las opciones de respuesta.")
-    private List<@NotNull @Valid PonderacionItemDTO> ponderaciones;
+    @NotEmpty(message = "Debe asignar ponderaciones a los ítems de la opción de respuesta.")
+    private List<@NotNull @Valid PonderacionDTO> ponderaciones;
 }

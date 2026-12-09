@@ -6,6 +6,7 @@ import { MotionConfig, motion } from "motion/react";
 import { Icon } from "@/components/ui/icon";
 import { TextLink } from "@/components/ui/text-link";
 import { fadeUp, fadeUpGroup, stagger } from "./fade-up";
+import { inicioDe } from "@/config/sections";
 import { LoginForm } from "./login-form";
 import { guestSession, useSession } from "./session-provider";
 import styles from "./login-screen.module.css";
@@ -46,7 +47,7 @@ export function LoginScreen() {
                 Elegí tu tipo de usuario e ingresá tus datos.
               </p>
             </motion.div>
-            <LoginForm onSuccess={() => router.replace("/")} />
+            <LoginForm onSuccess={(rol) => router.replace(inicioDe(rol))} />
           </motion.div>
 
           <motion.div
