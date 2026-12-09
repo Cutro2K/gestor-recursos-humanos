@@ -104,6 +104,7 @@ public class GestorReportes {
         }
         Evaluacion evaluacion = evaluacionDAO.buscarConCuestionarios(evaluacionId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No se encontró la evaluación solicitada."));
+        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 
         List<ModeloCompetencia> competenciasModelo = evaluacionDAO.listarCompetenciasModelo(evaluacionId);
         Map<Long, Map<Long, BigDecimal>> puntajesPorCuestionario = resultadoCompetenciaDAO
@@ -127,6 +128,7 @@ public class GestorReportes {
         List<LineaOrdenMeritoDTO> ordenadosSinPosicion = evaluacion.getCuestionarios().stream()
                 .map(cuestionario -> aLineaSinPosicion(
                         cuestionario,
+                        estadoEfectivo(cuestionario, ahora),
                         competenciasModelo,
                         puntajesPorCuestionario.getOrDefault(cuestionario.getId(), Map.of())))
                 .sorted(ORDEN_MERITO)
@@ -154,15 +156,30 @@ public class GestorReportes {
                 puesto.getNombre(),
                 puesto.getEmpresa(),
                 evaluacion.getFechaCreacion(),
-                LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS),
+                ahora,
                 competenciasRequeridas,
                 cumplenMinimos,
                 noCumplenMinimos,
                 candidatos);
     }
 
+    /**
+     * Estado con el que se informa el cuestionario: aplica los plazos vencidos (CU 26, flujos 1.A y 1.B)
+     * con la misma regla que {@link GestorCuestionario}, sin persistir el cambio.
+     */
+    private static EstadoCuestionario estadoEfectivo(Cuestionario cuestionario, LocalDateTime ahora) {
+        if (cuestionario.vencioTiempoActivo(ahora)) {
+            return EstadoCuestionario.SIN_CONTESTAR;
+        }
+        if (cuestionario.vencioTiempoResolucion(ahora)) {
+            return EstadoCuestionario.INCOMPLETO;
+        }
+        return cuestionario.getEstado();
+    }
+
     private static LineaOrdenMeritoDTO aLineaSinPosicion(
             Cuestionario cuestionario,
+            EstadoCuestionario estado,
             List<ModeloCompetencia> competenciasModelo,
             Map<Long, BigDecimal> puntajesCuestionario) {
 
@@ -181,7 +198,7 @@ public class GestorReportes {
                 })
                 .toList();
 
-        boolean completo = cuestionario.getEstado() == EstadoCuestionario.COMPLETO;
+        boolean completo = estado == EstadoCuestionario.COMPLETO;
         boolean apruebaTodas = !competencias.isEmpty()
                 && competencias.stream().allMatch(PuntajeCompetenciaDTO::aprobada);
         boolean cumpleMinimos = completo && apruebaTodas;
@@ -195,7 +212,7 @@ public class GestorReportes {
                 candidato.getApellido(),
                 candidato.getNombre(),
                 cuestionario.getPuntajeTotal(),
-                cuestionario.getEstado(),
+                estado,
                 cumpleMinimos,
                 cuestionario.getFechaInicio(),
                 cuestionario.getFechaFin(),
