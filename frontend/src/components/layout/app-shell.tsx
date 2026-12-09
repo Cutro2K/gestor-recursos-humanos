@@ -6,24 +6,31 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Button, Sidebar, Stack } from "react-ui-lib";
-import { getSection, sections } from "@/config/sections";
+import { getSection, inicioDe, ROL_CANDIDATO, sectionsDe } from "@/config/sections";
+import { useSession } from "@/components/auth/session-provider";
 import { Icon } from "@/components/ui/icon";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { UserProfile } from "./user-profile";
 import styles from "./app-shell.module.css";
 
-const navigation = [
-  { id: "inicio", label: "Inicio", href: "/", icon: <Icon name="home" /> },
-  ...sections.map((section) => ({
-    id: section.id,
-    label: section.title,
-    href: `/${section.id}`,
-    icon: <Icon name={section.icon} />,
-  })),
-];
+/** Navegación según el rol de la sesión: el candidato solo ve su cuestionario. */
+function navigationDe(rol: string | undefined) {
+  return [
+    ...(rol === ROL_CANDIDATO ? [] : [{ id: "inicio", label: "Inicio", href: "/", icon: <Icon name="home" /> }]),
+    ...sectionsDe(rol).map((section) => ({
+      id: section.id,
+      label: section.title,
+      href: `/${section.id}`,
+      icon: <Icon name={section.icon} />,
+    })),
+  ];
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { session } = useSession();
+  const navigation = navigationDe(session?.rol);
+  const inicio = inicioDe(session?.rol);
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -67,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Button>
             <nav aria-label="Ubicación actual" className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Link href="/" className="text-sm text-[var(--ui-muted)]">
+                <Link href={inicio} className="text-sm text-[var(--ui-muted)]">
                   Espacio de trabajo
                 </Link>
                 <Icon name="chevron" className="shrink-0" />
@@ -95,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           style={{ height: "100%" }}
           aria-label="Secciones principales"
           header={
-            <Link href="/" onClick={() => setMenuOpen(false)}>
+            <Link href={inicio} onClick={() => setMenuOpen(false)}>
               <div className="flex items-center gap-2">
                 <Image
                   src="/brand/gestor-rrhh.svg"

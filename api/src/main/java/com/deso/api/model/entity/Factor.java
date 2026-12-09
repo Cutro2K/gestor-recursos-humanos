@@ -13,6 +13,9 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Factor {
+    /** Preguntas que el CU 26 sortea por factor; un factor con menos no puede evaluarse (CU 25). */
+    public static final int PREGUNTAS_POR_FACTOR = 2;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

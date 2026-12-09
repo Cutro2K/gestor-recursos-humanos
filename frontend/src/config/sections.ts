@@ -6,7 +6,7 @@ export const sections = [
     icon: "users",
     description: "Centralizá los candidatos que participan en tus procesos de evaluación.",
     upcoming: "Importar candidatos, consultar sus datos y prepararlos para una evaluación.",
-    related: ["evaluaciones", "cuestionarios"],
+    related: ["evaluaciones", "orden-merito"],
   },
   {
     id: "puestos",
@@ -67,8 +67,8 @@ export const sections = [
     title: "Cuestionarios",
     group: "Evaluación",
     icon: "file",
-    description: "Accedé a los cuestionarios que forman parte de una evaluación.",
-    upcoming: "Consultar los cuestionarios asignados y completar sus bloques de preguntas.",
+    description: "Completá el cuestionario asignado, bloque por bloque.",
+    upcoming: "Completar los bloques de preguntas del cuestionario asignado.",
     related: ["evaluaciones", "preguntas"],
   },
   {
@@ -87,4 +87,24 @@ export type SectionId = Section["id"];
 
 export function getSection(id: string) {
   return sections.find((section) => section.id === id);
+}
+
+/** Secciones del candidato: solo completa su cuestionario (CU 26). El resto es del consultor. */
+const seccionesCandidato: readonly string[] = ["cuestionarios"];
+
+export const ROL_CANDIDATO = "CANDIDATO";
+
+export function esSeccionDeCandidato(id: string) {
+  return seccionesCandidato.includes(id);
+}
+
+/** Secciones que ve un rol en la navegación. */
+export function sectionsDe(rol: string | null | undefined) {
+  const candidato = rol === ROL_CANDIDATO;
+  return sections.filter((section) => esSeccionDeCandidato(section.id) === candidato);
+}
+
+/** Página de inicio de cada rol: el candidato va directo a su cuestionario. */
+export function inicioDe(rol: string | null | undefined) {
+  return rol === ROL_CANDIDATO ? "/cuestionarios" : "/";
 }

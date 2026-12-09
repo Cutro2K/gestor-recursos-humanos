@@ -1,0 +1,103 @@
+/* CU 26 - Completar cuestionario. */
+
+.instrucciones {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+
+.datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ui-muted);
+}
+
+.datos div {
+  display: flex;
+  gap: 6px;
+}
+
+.datos dd {
+  margin: 0;
+  color: var(--ui-text);
+  font-weight: 600;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Indicador de progreso por bloques. */
+.progreso {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.progresoTexto {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.85rem;
+  color: var(--ui-muted);
+}
+
+.progresoTexto strong {
+  color: var(--ui-text);
+}
+
+.barra {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-border);
+}
+
+.barraRelleno {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-accent);
+  transition: width 240ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barraRelleno {
+    transition: none;
+  }
+}
+
+.pregunta {
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+}
+
+.pregunta[data-error="true"] {
+  border-color: var(--ui-danger);
+}
+
+.aviso {
+  font-size: 0.85rem;
+  color: var(--ui-muted);
+}
+
+/* Pantalla de confirmación final. */
+.final {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.finalIcono {
+  width: 40px;
+  height: 40px;
+  color: var(--ui-accent);
+}
