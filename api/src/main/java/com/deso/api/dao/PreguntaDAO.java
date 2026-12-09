@@ -5,11 +5,31 @@ import com.deso.api.model.entity.PreguntaItemOpcion;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * Contrato de acceso a las preguntas del catálogo que usa la evaluación de candidatos (CU 25).
+ * Contrato de acceso a las preguntas del catálogo: gestión y alta (CU 20, CU 21) y
+ * evaluación de candidatos (CU 25).
  */
 public interface PreguntaDAO {
+
+    Optional<Pregunta> buscarPorId(Long id);
+
+    boolean existePorFactorYNombre(Long factorId, String nombre);
+
+    boolean existePorFactorYEnunciado(Long factorId, String enunciado);
+
+    List<Pregunta> buscarConFiltros(
+            Long competenciaId,
+            Long factorId,
+            String nombre,
+            String enunciado,
+            Boolean activa,
+            Integer offset,
+            Integer cantidad
+    );
+
+    Pregunta guardar(Pregunta pregunta);
 
     /**
      * Preguntas activas y no eliminadas de factores no eliminados de esas competencias, con su
