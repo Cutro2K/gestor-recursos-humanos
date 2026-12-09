@@ -79,6 +79,7 @@ export type NuevaPreguntaPayload = {
   enunciado: string;
   descripcion?: string;
   ponderaciones: Ponderacion[];
+  activa?: boolean;
 };
 
 /** En la modificación (CU 22) la competencia y el factor quedan fijos: no se envían. */

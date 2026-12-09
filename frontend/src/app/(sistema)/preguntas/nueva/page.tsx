@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import { Button, Modal, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { ApiError } from "@/service/api";
 import {
   Competencia,
@@ -17,9 +17,13 @@ import {
   obtenerOpcionRespuesta,
 } from "@/service/preguntas";
 import {
+  LIMITES_PREGUNTA,
+  MENSAJES_CAMPO_VACIO,
+  TITULO_PREGUNTA_DUPLICADA,
   aPonderaciones,
   sumaPonderacionesValida,
   sumarPonderaciones,
+  tituloErroresPregunta,
   validarPregunta,
 } from "@/components/preguntas/pregunta-validation";
 
@@ -38,10 +42,25 @@ export default function NuevaPreguntaPage() {
   const [nombre, setNombre] = useState<string>("");
   const [enunciado, setEnunciado] = useState<string>("");
   const [descripcion, setDescripcion] = useState<string>("");
+  const [activa, setActiva] = useState<boolean>(true);
   const [ponderaciones, setPonderaciones] = useState<Record<number, string>>({});
 
   const [cargandoCatalogos, setCargandoCatalogos] = useState<boolean>(true);
   const [guardando, setGuardando] = useState<boolean>(false);
+  const [confirmacionAbierta, setConfirmacionAbierta] = useState<boolean>(false);
+
+  const limpiarFormulario = () => {
+    setCompetenciaId("");
+    setFactorId("");
+    setFactores([]);
+    setOpcionRespuestaId("");
+    setOpcionSeleccionada(null);
+    setNombre("");
+    setEnunciado("");
+    setDescripcion("");
+    setActiva(true);
+    setPonderaciones({});
+  };
 
   useEffect(() => {
     let activo = true;
@@ -109,19 +128,23 @@ export default function NuevaPreguntaPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const errores = validarPregunta(
-      {
-        nombre,
-        enunciado,
-        factorId: factorId ? Number(factorId) : null,
-        opcionRespuestaId: opcionSeleccionada?.id ?? null,
-        requiereFactor: true,
-      },
-      itemsOpcion,
-      ponderaciones,
-    );
+    const errores = [
+      ...(competenciaId ? [] : [MENSAJES_CAMPO_VACIO.competencia]),
+      ...validarPregunta(
+        {
+          nombre,
+          enunciado,
+          descripcion,
+          factorId: factorId ? Number(factorId) : null,
+          opcionRespuestaId: opcionSeleccionada?.id ?? null,
+          requiereFactor: true,
+        },
+        itemsOpcion,
+        ponderaciones,
+      ),
+    ];
     if (errores.length > 0 || !opcionSeleccionada) {
-      toast({ title: "Revisá los datos de la pregunta", description: errores.join(" ") });
+      toast({ title: tituloErroresPregunta(errores), description: errores.join(" ") });
       return;
     }
 
@@ -134,13 +157,17 @@ export default function NuevaPreguntaPage() {
         enunciado: enunciado.trim(),
         descripcion: descripcion.trim() || undefined,
         ponderaciones: aPonderaciones(itemsOpcion, ponderaciones),
+        activa,
       });
 
-      toast({ title: "Pregunta registrada correctamente." });
-      router.push("/preguntas");
+      setConfirmacionAbierta(true);
     } catch (error) {
-      const mensaje = error instanceof ApiError ? error.message : "No se pudo guardar la pregunta.";
-      toast({ title: mensaje });
+      if (error instanceof ApiError && error.status === 409) {
+        toast({ title: TITULO_PREGUNTA_DUPLICADA, description: error.message });
+      } else {
+        const mensaje = error instanceof ApiError ? error.message : "No se pudo guardar la pregunta.";
+        toast({ title: mensaje });
+      }
     } finally {
       setGuardando(false);
     }
@@ -241,11 +268,28 @@ export default function NuevaPreguntaPage() {
               <textarea
                 id="descripcion"
                 rows={3}
+                maxLength={LIMITES_PREGUNTA.descripcion}
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
                 placeholder="Descripción opcional para uso interno del consultor..."
                 className="rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm"
               />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="estado" className="text-sm font-medium">
+                Estado *
+              </label>
+              <select
+                id="estado"
+                required
+                value={activa ? "activa" : "inactiva"}
+                onChange={(e) => setActiva(e.target.value === "activa")}
+                className="rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm"
+              >
+                <option value="activa">Activa</option>
+                <option value="inactiva">Inactiva</option>
+              </select>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -330,6 +374,40 @@ export default function NuevaPreguntaPage() {
           </Stack>
         </form>
       </Surface>
+
+      <Modal
+        open={confirmacionAbierta}
+        onOpenChange={(abierto) => {
+          if (!abierto) {
+            setConfirmacionAbierta(false);
+            router.push("/preguntas");
+          }
+        }}
+        title="Pregunta creada"
+      >
+        <Stack gap="md">
+          <p className="text-sm">La pregunta se ha creado correctamente. ¿Desea cargar otra?</p>
+          <Stack direction="row" gap="sm" justify="end">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setConfirmacionAbierta(false);
+                router.push("/preguntas");
+              }}
+            >
+              No
+            </Button>
+            <Button
+              onClick={() => {
+                limpiarFormulario();
+                setConfirmacionAbierta(false);
+              }}
+            >
+              Sí
+            </Button>
+          </Stack>
+        </Stack>
+      </Modal>
     </Stack>
   );
 }

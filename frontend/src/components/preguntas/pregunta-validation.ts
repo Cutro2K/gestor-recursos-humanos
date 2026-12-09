@@ -3,11 +3,27 @@
  * Reflejan las del backend (GestorPreguntas): el backend sigue siendo la fuente de verdad.
  */
 
-export const LIMITES_PREGUNTA = { nombre: 50, enunciado: 255 } as const;
+export const LIMITES_PREGUNTA = { nombre: 50, enunciado: 255, descripcion: 200 } as const;
 
 /** CU 21 (TP1, pág. 9): "La sumatoria de puntajes no es exactamente 10". */
 export const SUMA_PONDERACIONES = 10;
 export const MENSAJE_SUMA_PONDERACIONES = "La sumatoria de puntajes no es exactamente 10.";
+
+/** Títulos de los mensajes de error de CU 21 (TP1). */
+export const TITULO_CAMPOS_VACIOS = "Campos vacíos";
+export const TITULO_PREGUNTA_DUPLICADA = "Pregunta duplicada";
+export const TITULO_SUMA_PONDERACIONES = "La sumatoria de puntajes no es exactamente 10";
+export const TITULO_DATOS_INVALIDOS = "Revisá los datos de la pregunta";
+
+export const MENSAJES_CAMPO_VACIO = {
+  competencia: "Debe seleccionar una competencia.",
+  factor: "Debe seleccionar un factor.",
+  nombre: "El nombre es obligatorio.",
+  enunciado: "El enunciado es obligatorio.",
+  opcionRespuesta: "Debe seleccionar una opción de respuesta.",
+} as const;
+
+const PREFIJO_PUNTAJE_VACIO = "Falta el puntaje de";
 
 export type ItemPonderable = { id: number; descripcion: string };
 
@@ -21,6 +37,8 @@ export type DatosPregunta = {
   /** Solo se controla en el alta: en la modificación el factor queda fijo. */
   factorId?: number | null;
   requiereFactor: boolean;
+  /** Opcional: si no se informa, no se controla su longitud. */
+  descripcion?: string;
 };
 
 function aNumero(valor: string | undefined): number | null {
@@ -43,7 +61,12 @@ export function sumaPonderacionesValida(items: ItemPonderable[], valores: Valore
 export function validarPonderaciones(items: ItemPonderable[], valores: ValoresPonderacion): string[] {
   const errores: string[] = [];
   for (const item of items) {
-    const numero = aNumero(valores[item.id]);
+    const valor = valores[item.id];
+    if (valor === undefined || valor.trim() === "") {
+      errores.push(`${PREFIJO_PUNTAJE_VACIO} "${item.descripcion}".`);
+      continue;
+    }
+    const numero = aNumero(valor);
     if (numero === null || numero < 0) {
       errores.push(`La ponderación de "${item.descripcion}" debe ser un número mayor o igual a 0.`);
     }
@@ -63,20 +86,41 @@ export function validarPregunta(
   const nombre = datos.nombre.trim();
   const enunciado = datos.enunciado.trim();
 
-  if (datos.requiereFactor && !datos.factorId) errores.push("Debe seleccionar un factor.");
+  if (datos.requiereFactor && !datos.factorId) errores.push(MENSAJES_CAMPO_VACIO.factor);
 
-  if (!nombre) errores.push("El nombre es obligatorio.");
+  if (!nombre) errores.push(MENSAJES_CAMPO_VACIO.nombre);
   else if (nombre.length > LIMITES_PREGUNTA.nombre)
     errores.push(`El nombre no puede superar los ${LIMITES_PREGUNTA.nombre} caracteres.`);
 
-  if (!enunciado) errores.push("El enunciado es obligatorio.");
+  if (!enunciado) errores.push(MENSAJES_CAMPO_VACIO.enunciado);
   else if (enunciado.length > LIMITES_PREGUNTA.enunciado)
     errores.push(`El enunciado no puede superar los ${LIMITES_PREGUNTA.enunciado} caracteres.`);
 
-  if (!datos.opcionRespuestaId) errores.push("Debe seleccionar una opción de respuesta.");
+  const descripcion = datos.descripcion?.trim() ?? "";
+  if (descripcion.length > LIMITES_PREGUNTA.descripcion)
+    errores.push(`La descripción no puede superar los ${LIMITES_PREGUNTA.descripcion} caracteres.`);
+
+  if (!datos.opcionRespuestaId) errores.push(MENSAJES_CAMPO_VACIO.opcionRespuesta);
   else errores.push(...validarPonderaciones(items, valores));
 
   return errores;
+}
+
+function esErrorCampoVacio(error: string): boolean {
+  return (
+    (Object.values(MENSAJES_CAMPO_VACIO) as string[]).includes(error) ||
+    error.startsWith(PREFIJO_PUNTAJE_VACIO)
+  );
+}
+
+/**
+ * Título del mensaje de error según TP1 (CU 21): "Campos vacíos" si falta algún obligatorio,
+ * el de la sumatoria si ese es el problema, o uno genérico para el resto (p. ej. longitudes).
+ */
+export function tituloErroresPregunta(errores: string[]): string {
+  if (errores.some(esErrorCampoVacio)) return TITULO_CAMPOS_VACIOS;
+  if (errores.some((e) => e.startsWith(MENSAJE_SUMA_PONDERACIONES))) return TITULO_SUMA_PONDERACIONES;
+  return TITULO_DATOS_INVALIDOS;
 }
 
 export function aPonderaciones(items: ItemPonderable[], valores: ValoresPonderacion) {
