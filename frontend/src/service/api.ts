@@ -16,6 +16,22 @@ export class ApiError extends Error {
 
 export type ApiRequestOptions = RequestInit & { json?: unknown };
 
+/** Evento que se emite cuando la sesión venció y no se pudo refrescar (CU 01). */
+export const SESION_VENCIDA = "gestor-rrhh-sesion-vencida";
+
+let refresco: Promise<boolean> | null = null;
+
+/** Canjea el refresh token por tokens nuevos; las peticiones simultáneas comparten el intento. */
+function refrescarSesion(): Promise<boolean> {
+  refresco ??= fetch(`${API_BASE_URL}/auth/refresco`, { method: "POST", credentials: "include" })
+    .then((respuesta) => respuesta.ok)
+    .catch(() => false)
+    .finally(() => {
+      refresco = null;
+    });
+  return refresco;
+}
+
 /** Relative paths are appended to the API base; JSON and FormData are both supported. */
 export async function apiRequest<T = unknown>(
   path: string,
@@ -29,17 +45,27 @@ export async function apiRequest<T = unknown>(
   if (!headers.has("Accept")) headers.set("Accept", "application/json");
   if (json !== undefined) headers.set("Content-Type", "application/json");
 
-  let response: Response;
-  try {
-    // La API vive en otro origen (puerto 8080): sin "include" el navegador no guarda
-    // las cookies de sesión que devuelve el login ni las manda en las peticiones siguientes.
-    response = await fetch(`${API_BASE_URL}/${path.replace(/^\/+/, "")}`, {
+  const ruta = path.replace(/^\/+/, "");
+  // La API vive en otro origen (puerto 8080): sin "include" el navegador no guarda
+  // las cookies de sesión que devuelve el login ni las manda en las peticiones siguientes.
+  const enviar = () =>
+    fetch(`${API_BASE_URL}/${ruta}`, {
       cache: "no-store",
       credentials: "include",
       ...request,
       headers,
       body: json !== undefined ? JSON.stringify(json) : request.body,
     });
+
+  let response: Response;
+  try {
+    response = await enviar();
+    // El access token dura minutos (el cuestionario del CU 26, hasta una hora): ante un 401
+    // se refresca la sesión una vez y se reintenta. Si no se puede, se avisa para volver al login.
+    if (response.status === 401 && !ruta.startsWith("auth/")) {
+      if (await refrescarSesion()) response = await enviar();
+      else if (typeof window !== "undefined") window.dispatchEvent(new Event(SESION_VENCIDA));
+    }
   } catch (error) {
     if (request.signal?.aborted || (error instanceof Error && error.name === "AbortError"))
       throw error;

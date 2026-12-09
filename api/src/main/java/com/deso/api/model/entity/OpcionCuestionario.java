@@ -29,8 +29,10 @@ public class OpcionCuestionario {
     @JoinColumn(name = "pregunta_cuestionario_id", nullable = false)
     private PreguntaCuestionario preguntaCuestionario;
 
-    @Column(name = "modelo_opcion_id", nullable = false)
-    private Long modeloOpcionId;
+    // Relación Many-to-One: opción del modelo congelado de la que sale
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "modelo_opcion_id", nullable = false)
+    private ModeloOpcion modeloOpcion;
 
     @Column(nullable = false)
     private Integer orden;

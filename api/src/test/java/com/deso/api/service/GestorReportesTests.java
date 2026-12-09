@@ -102,14 +102,14 @@ class GestorReportesTests {
         when(evaluacionDAO.buscarConCuestionarios(10L)).thenReturn(Optional.of(evaluacion));
         when(evaluacionDAO.listarCompetenciasModelo(10L)).thenReturn(List.of(comp1, comp2));
         when(resultadoCompetenciaDAO.buscarPorEvaluacion(10L)).thenReturn(List.of(
-                new ResultadoCompetencia(1L, qAna, comp1, new BigDecimal("7.00")),
-                new ResultadoCompetencia(2L, qAna, comp2, new BigDecimal("6.00")),
-                new ResultadoCompetencia(3L, qBruno, comp1, new BigDecimal("9.00")),
-                new ResultadoCompetencia(4L, qBruno, comp2, new BigDecimal("8.00")),
-                new ResultadoCompetencia(5L, qCarla, comp1, new BigDecimal("9.50")),
-                new ResultadoCompetencia(6L, qCarla, comp2, new BigDecimal("5.00")),
-                new ResultadoCompetencia(7L, qDiego, comp1, new BigDecimal("10.00")),
-                new ResultadoCompetencia(8L, qDiego, comp2, new BigDecimal("9.80"))
+                resultadoCompetencia(1L, qAna, comp1, new BigDecimal("7.00")),
+                resultadoCompetencia(2L, qAna, comp2, new BigDecimal("6.00")),
+                resultadoCompetencia(3L, qBruno, comp1, new BigDecimal("9.00")),
+                resultadoCompetencia(4L, qBruno, comp2, new BigDecimal("8.00")),
+                resultadoCompetencia(5L, qCarla, comp1, new BigDecimal("9.50")),
+                resultadoCompetencia(6L, qCarla, comp2, new BigDecimal("5.00")),
+                resultadoCompetencia(7L, qDiego, comp1, new BigDecimal("10.00")),
+                resultadoCompetencia(8L, qDiego, comp2, new BigDecimal("9.80"))
         ));
 
         OrdenMeritoDTO resultado = gestorReportes.emitirOrdenMerito(10L, CONSULTOR_ID);
@@ -166,9 +166,9 @@ class GestorReportesTests {
         when(evaluacionDAO.buscarConCuestionarios(20L)).thenReturn(Optional.of(evaluacion));
         when(evaluacionDAO.listarCompetenciasModelo(20L)).thenReturn(List.of(comp));
         when(resultadoCompetenciaDAO.buscarPorEvaluacion(20L)).thenReturn(List.of(
-                new ResultadoCompetencia(1L, qZoe, comp, new BigDecimal("8.00")),
-                new ResultadoCompetencia(2L, qAna, comp, new BigDecimal("8.00")),
-                new ResultadoCompetencia(3L, qAbel, comp, new BigDecimal("8.00"))
+                resultadoCompetencia(1L, qZoe, comp, new BigDecimal("8.00")),
+                resultadoCompetencia(2L, qAna, comp, new BigDecimal("8.00")),
+                resultadoCompetencia(3L, qAbel, comp, new BigDecimal("8.00"))
         ));
 
         OrdenMeritoDTO resultado = gestorReportes.emitirOrdenMerito(20L, CONSULTOR_ID);
@@ -215,7 +215,7 @@ class GestorReportesTests {
 
         when(evaluacionDAO.listarCompetenciasModelo(30L)).thenReturn(List.of(comp1, comp2));
         when(resultadoCompetenciaDAO.buscarPorEvaluacion(30L)).thenReturn(List.of(
-                new ResultadoCompetencia(1L, qJuan, comp1, new BigDecimal("9.00"))));
+                resultadoCompetencia(1L, qJuan, comp1, new BigDecimal("9.00"))));
 
         OrdenMeritoDTO parcial = gestorReportes.emitirOrdenMerito(30L, CONSULTOR_ID);
         assertThat(parcial.cumplenMinimos()).isEmpty();
@@ -293,5 +293,15 @@ class GestorReportesTests {
         c.setPuntajeTotal(puntaje);
         c.setCantidadAccesos(estado == EstadoCuestionario.ACTIVO ? 0 : 1);
         return c;
+    }
+
+    private static ResultadoCompetencia resultadoCompetencia(
+            Long id, Cuestionario cuestionario, ModeloCompetencia competencia, BigDecimal puntaje) {
+        ResultadoCompetencia rc = new ResultadoCompetencia();
+        rc.setId(id);
+        rc.setCuestionario(cuestionario);
+        rc.setModeloCompetencia(competencia);
+        rc.setPuntajeObtenido(puntaje);
+        return rc;
     }
 }

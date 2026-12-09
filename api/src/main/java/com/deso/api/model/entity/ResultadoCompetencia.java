@@ -7,9 +7,12 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Puntaje final obtenido por un candidato en una competencia evaluada de su cuestionario (CU 26 / CU 28).
+ * Puntaje final obtenido por un candidato en una competencia evaluada de su cuestionario
+ * (CU 26, observación 3): promedio de los puntajes de sus factores. Lo usa el CU 28.
  */
 @Entity
 @Table(
@@ -22,7 +25,6 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ResultadoCompetencia {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -37,4 +39,8 @@ public class ResultadoCompetencia {
 
     @Column(name = "puntaje_obtenido", nullable = false, precision = 6, scale = 2)
     private BigDecimal puntajeObtenido;
+
+    // Relación One-to-Many: puntajes parciales de los factores de la competencia
+    @OneToMany(mappedBy = "resultadoCompetencia", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ResultadoFactor> factores = new ArrayList<>();
 }

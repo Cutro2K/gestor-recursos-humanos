@@ -176,7 +176,7 @@ cd api
    ```
 
    Además de Next.js, React y Tailwind CSS, el frontend usa `react-ui-lib`
-   (componentes de interfaz, instalada desde `react-ui-lib-0.1.1.tgz`) y
+   (componentes de interfaz, instalada desde `react-ui-lib-0.1.2.tgz`) y
    [`motion`](https://motion.dev) (animaciones; es la continuación de framer-motion
    y se importa desde `motion/react`). `react-ui-lib` también depende de `motion`:
    mantené ambas en la misma versión para que npm instale una sola copia.
@@ -268,7 +268,7 @@ validación real de credenciales la hace el backend.
 
 ### Componentes de interfaz (ReactUILib)
 
-El frontend instala `react-ui-lib` desde `frontend/react-ui-lib-0.1.1.tgz`;
+El frontend instala `react-ui-lib` desde `frontend/react-ui-lib-0.1.2.tgz`;
 `npm install` dentro de `frontend/` también instala sus dependencias. El archivo
 `.tgz` debe acompañar al proyecto para que la instalación funcione en otras máquinas.
 
@@ -328,6 +328,8 @@ A continuación se listan los Casos de Uso implementados y sus respectivos endpo
 | **CU 06:** Previsualizar candidatos | `POST` | `/api/candidatos/previsualizar` | Recibe el CSV multipart y clasifica las filas sin guardar cambios. |
 | **CU 06:** Importar candidatos | `POST` | `/api/candidatos/importar` | Confirma el CSV multipart, importa filas válidas e informa rechazos. |
 | **CU 25:** Listar candidatos | `GET` | `/api/candidatos` | Lista candidatos activos con filtros y paginación por cursor. |
+| **CU 08 / CU 09:** Listar puestos | `GET` | `/api/puestos` | Lista puestos activos con sus competencias y filtros opcionales. |
+| **CU 09:** Consultar puesto | `GET` | `/api/puestos/{id}` | Obtiene el detalle de un puesto activo con sus competencias. |
 | **CU 09:** Dar de alta puesto | `POST` | `/api/puestos` | Registra un nuevo puesto con sus características. |
 | **CU 13:** Dar de alta competencia | `POST` | `/api/competencias` | Registra una nueva competencia. |
 | **CU 17:** Dar de alta factor | `POST` | `/api/factores` | Registra un nuevo factor asociado a una competencia. |
@@ -338,7 +340,11 @@ A continuación se listan los Casos de Uso implementados y sus respectivos endpo
 | **CU 24:** Gestionar opciones de respuestas | `GET` | `/api/opciones-respuesta` | Lista las opciones de respuesta disponibles. |
 | **CU 29:** Dar de alta opción de respuesta | `POST` | `/api/opciones-respuesta` | Crea un nuevo conjunto de opciones de respuesta. |
 | **CU 25:** Evaluar candidatos | `POST` | `/api/evaluaciones` | Inicia la evaluación y genera cuestionarios para candidatos. |
-| **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/respuestas` | Registra las respuestas de un candidato en su cuestionario. |
+| **CU 26:** Completar cuestionario | `GET` | `/api/cuestionarios/actual` | Estado e instrucciones del cuestionario del candidato en sesión (aplica los plazos). |
+| **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/iniciar` | Acepta las instrucciones, sortea las preguntas y arma los bloques. |
+| **CU 26:** Completar cuestionario | `GET` | `/api/cuestionarios/{id}/bloque-actual` | Devuelve el bloque pendiente del cuestionario. |
+| **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/bloque` | Guarda las respuestas del bloque; si es el último, calcula los puntajes. |
+| **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/finalizar` | Finaliza el cuestionario cuando no quedan bloques (idempotente). |
 | **CU 28:** Emitir orden de mérito | `GET` | `/api/evaluaciones/{puestoId}/orden-merito` | Calcula y emite el orden de mérito de los candidatos evaluados. |
 
 *(Nota: Las rutas exactas de los endpoints se irán actualizando a medida que se completen los controladores de cada Caso de Uso).*

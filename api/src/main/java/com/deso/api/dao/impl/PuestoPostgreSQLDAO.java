@@ -1,25 +1,25 @@
 package com.deso.api.dao.impl;
 
 import com.deso.api.dao.PuestoDAO;
-import com.deso.api.model.entity.Competencia;
+import com.deso.api.model.entity.CompetenciaRequerida;
 import com.deso.api.model.entity.Puesto;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Repository
+@Transactional(readOnly = true)
 public class PuestoPostgreSQLDAO implements PuestoDAO {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final EntityManager entityManager;
+
+    public PuestoPostgreSQLDAO(EntityManager entityManager) {
+        this.entityManager = entityManager;
+    }
 
     @Override
     public List<Puesto> listarActivos() {
@@ -30,39 +30,101 @@ public class PuestoPostgreSQLDAO implements PuestoDAO {
     }
 
     @Override
+    public List<Puesto> buscar(String codigo, String nombre, String empresa) {
+        return entityManager.createQuery("""
+                SELECT DISTINCT p FROM Puesto p
+                LEFT JOIN FETCH p.competencias cr
+                LEFT JOIN FETCH cr.competencia
+                WHERE p.eliminado = false
+                  AND (:codigo IS NULL OR lower(p.codigo) LIKE :codigo ESCAPE '!')
+                  AND (:nombre IS NULL OR lower(p.nombre) LIKE :nombre ESCAPE '!')
+                  AND (:empresa IS NULL OR lower(p.empresa) LIKE :empresa ESCAPE '!')
+                ORDER BY p.codigo ASC, p.nombre ASC
+                """, Puesto.class)
+                .setParameter("codigo", patronDeBusqueda(codigo))
+                .setParameter("nombre", patronDeBusqueda(nombre))
+                .setParameter("empresa", patronDeBusqueda(empresa))
+                .getResultList();
+    }
+
+    @Override
     public Optional<Puesto> buscarPorId(Long id) {
-        return entityManager.createQuery(
-                "SELECT p FROM Puesto p WHERE p.id = :id AND p.eliminado = false",
-                Puesto.class
-        ).setParameter("id", id)
-         .getResultStream()
-         .findFirst();
+        if (id == null) {
+            return Optional.empty();
+        }
+        return entityManager.createQuery("""
+                SELECT p FROM Puesto p
+                LEFT JOIN FETCH p.competencias cr
+                LEFT JOIN FETCH cr.competencia
+                WHERE p.id = :id AND p.eliminado = false
+                """, Puesto.class)
+                .setParameter("id", id)
+                .getResultStream()
+                .findFirst();
     }
 
     @Override
     public List<CompetenciaPonderada> listarCompetenciasRequeridas(Long puestoId) {
-        // puesto_competencia todavía no tiene entidad: se lee con SQL y las competencias con JPQL.
-        @SuppressWarnings("unchecked")
-        List<Object[]> filas = entityManager.createNativeQuery(
-                "SELECT competencia_id, ponderacion_minima FROM puesto_competencia WHERE puesto_id = :puestoId"
-        ).setParameter("puestoId", puestoId)
-         .getResultList();
-        if (filas.isEmpty()) {
-            return List.of();
+        return entityManager.createQuery("""
+                SELECT cr FROM CompetenciaRequerida cr
+                JOIN FETCH cr.competencia c
+                WHERE cr.puesto.id = :puestoId
+                ORDER BY lower(c.nombre) ASC
+                """, CompetenciaRequerida.class)
+                .setParameter("puestoId", puestoId)
+                .getResultStream()
+                .map(cr -> new CompetenciaPonderada(cr.getCompetencia(), cr.getPonderacionMinima()))
+                .toList();
+    }
+
+    @Override
+    public boolean existePorCodigo(String codigo) {
+        return existePorCampo("codigo", codigo);
+    }
+
+    @Override
+    public boolean existePorNombre(String nombre) {
+        return existePorCampo("nombre", nombre);
+    }
+
+    @Override
+    @Transactional
+    public Puesto guardar(Puesto puesto) {
+        if (puesto.getId() == null) {
+            entityManager.persist(puesto);
+            entityManager.flush();
+            return puesto;
+        }
+        Puesto mergeado = entityManager.merge(puesto);
+        entityManager.flush();
+        return mergeado;
+    }
+
+    // Cuenta también los eliminados: el UNIQUE de la tabla no los excluye.
+    // `campo` solo recibe las constantes de este DAO, nunca datos del usuario.
+    private boolean existePorCampo(String campo, String valor) {
+        if (valor == null || valor.isBlank()) {
+            return false;
         }
 
-        Map<Long, BigDecimal> ponderaciones = filas.stream().collect(Collectors.toMap(
-                fila -> ((Number) fila[0]).longValue(),
-                fila -> new BigDecimal(fila[1].toString())));
-        Map<Long, Competencia> competencias = entityManager.createQuery(
-                "SELECT c FROM Competencia c WHERE c.id IN :ids", Competencia.class)
-                .setParameter("ids", ponderaciones.keySet())
-                .getResultStream()
-                .collect(Collectors.toMap(Competencia::getId, Function.identity()));
+        Long count = entityManager.createQuery(
+                        "SELECT count(p) FROM Puesto p WHERE lower(p." + campo + ") = :valor", Long.class)
+                .setParameter("valor", valor.strip().toLowerCase(Locale.ROOT))
+                .getSingleResult();
 
-        return competencias.values().stream()
-                .sorted(Comparator.comparing(Competencia::getNombre, String.CASE_INSENSITIVE_ORDER))
-                .map(c -> new CompetenciaPonderada(c, ponderaciones.get(c.getId())))
-                .toList();
+        return count != null && count > 0;
+    }
+
+    private String patronDeBusqueda(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+
+        String texto = valor.strip().toLowerCase(Locale.ROOT)
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+
+        return "%" + texto + "%";
     }
 }
