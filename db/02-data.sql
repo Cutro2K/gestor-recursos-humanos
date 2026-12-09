@@ -281,6 +281,13 @@ VALUES
     (3, 1, 9.00),
     (3, 2, 8.00);
 
+-- Puntajes por factor del Cuestionario 3 (cada competencia es el promedio de sus factores)
+INSERT INTO resultado_factor (resultado_competencia_id, modelo_factor_id, puntaje_obtenido)
+VALUES
+    (1, 1, 9.50),
+    (1, 2, 8.50),
+    (2, 3, 8.00);
+
 -- =============================================================================
 -- 24. REGISTRO_AUDITORIA
 -- =============================================================================
