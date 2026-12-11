@@ -3,13 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import { Button, Sidebar, Stack } from "react-ui-lib";
 import { getSection, inicioDe, ROL_CANDIDATO, sectionsDe } from "@/config/sections";
 import { useSession } from "@/components/auth/session-provider";
 import { Icon } from "@/components/ui/icon";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
+import { CargandoSeccion } from "./cargando-seccion";
 import { UserProfile } from "./user-profile";
 import styles from "./app-shell.module.css";
 
@@ -34,11 +35,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const section = getSection(pathname.split("/")[1]);
+  // La barra navega con router.push, que no precarga la ruta: hasta que responde el servidor
+  // (y en desarrollo, hasta que compila la ruta) la URL no cambia. Mientras la transición está
+  // pendiente se marca la sección elegida y se muestra el indicador de carga.
+  const [navegando, iniciarNavegacion] = useTransition();
+  const [destino, setDestino] = useState<string | null>(null);
+  const rutaVisible = navegando && destino ? destino : pathname;
+  const section = getSection(rutaVisible.split("/")[1]);
   const title =
-    pathname === "/"
+    rutaVisible === "/"
       ? "Inicio"
-      : (section?.title ?? (pathname === "/ui" ? "Componentes" : "Página"));
+      : (section?.title ?? (rutaVisible === "/ui" ? "Componentes" : "Página"));
 
   return (
     <div
@@ -96,7 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <Sidebar
           items={navigation}
-          activeId={pathname === "/" ? "inicio" : section?.id}
+          activeId={rutaVisible === "/" ? "inicio" : section?.id}
           collapsed={collapsed}
           onCollapsedChange={setCollapsed}
           style={{ height: "100%" }}
@@ -132,12 +139,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               return;
             event.preventDefault();
             setMenuOpen(false);
-            router.push(item.href);
+            if (item.href === pathname) return;
+            const href = item.href;
+            setDestino(href);
+            iniciarNavegacion(() => router.push(href));
           }}
         />
       </div>
       <main id="contenido" tabIndex={-1} className={styles.content}>
-        {children}
+        {navegando ? <CargandoSeccion /> : children}
       </main>
       <footer
         className={`${styles.footer} border-t border-[var(--ui-border)] py-4 text-xs text-[var(--ui-muted)]`}

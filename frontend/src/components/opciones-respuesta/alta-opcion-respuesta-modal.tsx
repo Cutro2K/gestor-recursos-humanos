@@ -195,7 +195,6 @@ export function AltaOpcionRespuestaModal({ onCreada }: { onCreada?: () => void }
       size="lg"
       style={{ maxHeight: "calc(100dvh - 2rem)" }}
       closeOnEscape={!guardando}
-      closeOnOutsideClick={false}
       showCloseButton={!guardando}
       actions={
         opcionRecienCreada ? (

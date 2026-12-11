@@ -3,8 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Modal, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import {
+  Button,
+  Modal,
+  Select,
+  Spinner,
+  Stack,
+  Surface,
+  TextArea,
+  TextField,
+  useToast,
+} from "react-ui-lib";
+import { PageHeader } from "@/components/ui/page-header";
 import { ApiError } from "@/service/api";
+import { Tabla } from "@/components/ui/tabla/tabla";
 import {
   Competencia,
   Factor,
@@ -183,64 +195,43 @@ export default function NuevaPreguntaPage() {
 
   return (
     <Stack gap="lg">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Nueva Pregunta</h1>
-          <p className="text-sm opacity-75">
-            Seleccioná la competencia, el factor, la opción de respuesta y asigná un puntaje a cada ítem.
-          </p>
-        </div>
-        <Link href="/preguntas">
-          <Button variant="secondary">Volver al listado</Button>
-        </Link>
-      </div>
+      <PageHeader
+        eyebrow="Catálogos"
+        title="Nueva Pregunta"
+        description="Seleccioná la competencia, el factor, la opción de respuesta y asigná un puntaje a cada ítem."
+        actions={
+          <>
+            <Link href="/preguntas">
+              <Button variant="secondary">Volver al listado</Button>
+            </Link>
+          </>
+        }
+      />
 
-      <Surface className="p-6">
+      <Surface bordered className="p-6">
         <form onSubmit={handleSubmit}>
           <Stack gap="md">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="competencia" className="text-sm font-medium">
-                  Competencia *
-                </label>
-                <select
-                  id="competencia"
-                  required
-                  value={competenciaId}
-                  onChange={(e) => handleCompetenciaChange(e.target.value)}
-                  className="rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm"
-                >
-                  <option value="">Seleccioná una competencia...</option>
-                  {competencias.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                label="Competencia *"
+                name="competencia"
+                required
+                value={competenciaId}
+                onChange={handleCompetenciaChange}
+                placeholder="Seleccioná una competencia..."
+                options={competencias.map((c) => ({ value: String(c.id), label: c.nombre }))}
+              />
 
-              <div className="flex flex-col gap-1">
-                <label htmlFor="factor" className="text-sm font-medium">
-                  Factor *
-                </label>
-                <select
-                  id="factor"
-                  required
-                  value={factorId}
-                  onChange={(e) => setFactorId(e.target.value)}
-                  disabled={!competenciaId}
-                  className="rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm disabled:opacity-50"
-                >
-                  <option value="">
-                    {competenciaId ? "Seleccioná un factor..." : "Elegí primero una competencia"}
-                  </option>
-                  {factores.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                label="Factor *"
+                name="factor"
+                required
+                value={factorId}
+                onChange={setFactorId}
+                disabled={!competenciaId}
+                placeholder={competenciaId ? "Seleccioná un factor..." : "Elegí primero una competencia"}
+                options={factores.map((f) => ({ value: String(f.id), label: f.nombre }))}
+              />
             </div>
 
             <TextField
@@ -261,56 +252,38 @@ export default function NuevaPreguntaPage() {
               onChange={setEnunciado}
             />
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="descripcion" className="text-sm font-medium">
-                Descripción
-              </label>
-              <textarea
-                id="descripcion"
-                rows={3}
-                maxLength={LIMITES_PREGUNTA.descripcion}
-                value={descripcion}
-                onChange={(e) => setDescripcion(e.target.value)}
-                placeholder="Descripción opcional para uso interno del consultor..."
-                className="rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm"
-              />
-            </div>
+            <TextArea
+              label="Descripción"
+              name="descripcion"
+              rows={3}
+              maxLength={LIMITES_PREGUNTA.descripcion}
+              showCount
+              value={descripcion}
+              onChange={setDescripcion}
+              placeholder="Descripción opcional para uso interno del consultor..."
+            />
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="estado" className="text-sm font-medium">
-                Estado *
-              </label>
-              <select
-                id="estado"
-                required
-                value={activa ? "activa" : "inactiva"}
-                onChange={(e) => setActiva(e.target.value === "activa")}
-                className="rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm"
-              >
-                <option value="activa">Activa</option>
-                <option value="inactiva">Inactiva</option>
-              </select>
-            </div>
+            <Select
+              label="Estado *"
+              name="estado"
+              required
+              value={activa ? "activa" : "inactiva"}
+              onChange={(valor) => setActiva(valor === "activa")}
+              options={[
+                { value: "activa", label: "Activa" },
+                { value: "inactiva", label: "Inactiva" },
+              ]}
+            />
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="opcion-respuesta" className="text-sm font-medium">
-                Opción de Respuesta *
-              </label>
-              <select
-                id="opcion-respuesta"
-                required
-                value={opcionRespuestaId}
-                onChange={(e) => handleOpcionRespuestaChange(e.target.value)}
-                className="rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm"
-              >
-                <option value="">Seleccioná una plantilla de respuestas...</option>
-                {opciones.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Select
+              label="Opción de respuesta *"
+              name="opcionRespuesta"
+              required
+              value={opcionRespuestaId}
+              onChange={handleOpcionRespuestaChange}
+              placeholder="Seleccioná una plantilla de respuestas..."
+              options={opciones.map((o) => ({ value: String(o.id), label: o.nombre }))}
+            />
 
             {opcionSeleccionada && (
               <div className="rounded-md border border-[var(--ui-border)] p-4">
@@ -318,36 +291,34 @@ export default function NuevaPreguntaPage() {
                 <p className="mb-3 text-xs opacity-75">
                   Los puntajes deben ser mayores o iguales a 0 y sumar exactamente 10.
                 </p>
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[var(--ui-border)]">
-                      <th className="px-2 py-2 font-medium">Orden</th>
-                      <th className="px-2 py-2 font-medium">Opción</th>
-                      <th className="px-2 py-2 font-medium">Puntaje (≥ 0)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {itemsOpcion.map((item) => (
-                        <tr key={item.id} className="border-b border-[var(--ui-border)] last:border-b-0">
-                          <td className="px-2 py-2">{item.orden}</td>
-                          <td className="px-2 py-2">{item.descripcion}</td>
-                          <td className="px-2 py-2">
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              required
-                              value={ponderaciones[item.id] ?? ""}
-                              onChange={(e) =>
-                                setPonderaciones((prev) => ({ ...prev, [item.id]: e.target.value }))
-                              }
-                              className="w-28 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 py-1 text-sm"
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
+                <Tabla
+                  filas={itemsOpcion}
+                  claveFila={(item) => item.id}
+                  etiqueta="Ponderación por ítem"
+                  columnas={[
+                    { id: "orden", encabezado: "Orden", tipo: "numero", alinear: "inicio", celda: (item) => item.orden },
+                    { id: "opcion", encabezado: "Opción", tipo: "principal", celda: (item) => item.descripcion },
+                    {
+                      id: "puntaje",
+                      encabezado: "Puntaje (≥ 0)",
+                      tipo: "control",
+                      alinear: "inicio",
+                      celda: (item) => (
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          required
+                          value={ponderaciones[item.id] ?? ""}
+                          onChange={(e) =>
+                            setPonderaciones((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          className="w-28 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 py-1 text-sm"
+                        />
+                      ),
+                    },
+                  ]}
+                />
                 <div className="mt-3 flex items-center justify-between text-xs">
                   <span className="opacity-75">Total de puntajes</span>
                   <span

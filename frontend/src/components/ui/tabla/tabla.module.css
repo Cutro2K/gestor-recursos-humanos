@@ -1,0 +1,202 @@
+/* Listado tabular común (ver tabla.tsx). El diseño sale de la grilla de Factores. */
+
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  transition: opacity 150ms ease;
+}
+
+/* Mientras llega otra página o búsqueda, la tabla queda atenuada en vez de saltar a un spinner. */
+.scroll[data-cargando="true"] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Con alto máximo, la tabla se desplaza verticalmente y el encabezado queda fijo. */
+.scroll[data-encabezado-fijo="true"] {
+  overflow-y: auto;
+}
+
+.scroll[data-encabezado-fijo="true"] th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texto-sm);
+  text-align: left;
+}
+
+.tabla th {
+  padding: 13px 16px;
+  background: color-mix(in srgb, var(--ui-muted) 5%, var(--ui-surface));
+  color: var(--ui-muted);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tabla td {
+  padding: 14px 16px;
+  vertical-align: middle;
+}
+
+/* Tipos de columna */
+
+.principal {
+  min-width: 130px;
+}
+
+td.principal {
+  font-weight: 600;
+}
+
+.codigo {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+td.codigo {
+  font-weight: 500;
+}
+
+.numero {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fecha,
+.estado {
+  white-space: nowrap;
+}
+
+.largo {
+  min-width: 220px;
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+
+.control {
+  min-width: 120px;
+}
+
+.accion {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.centro {
+  text-align: center;
+}
+
+.fin {
+  text-align: right;
+}
+
+/* Selección */
+
+.seleccionable {
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.seleccionable:hover {
+  background: color-mix(in srgb, var(--ui-accent) 4%, var(--ui-surface));
+}
+
+.seleccionada {
+  background: color-mix(in srgb, var(--ui-accent) 9%, var(--ui-surface));
+}
+
+.seleccionada.seleccionable:hover {
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-surface));
+}
+
+.celdaSeleccion {
+  width: 48px;
+  padding-right: 4px;
+}
+
+/* Fila de detalle debajo de una fila (a todo el ancho) */
+
+.filaDetalle > td {
+  padding: 16px 20px;
+  background: color-mix(in srgb, var(--ui-muted) 4%, var(--ui-surface));
+}
+
+/* Estados sin filas */
+
+.cargandoFilas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 160px;
+  color: var(--ui-muted);
+}
+
+.vacia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 56px 20px;
+  text-align: center;
+}
+
+.iconoVacia {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-accent);
+}
+
+.vaciaCompacta {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  color: var(--ui-muted);
+  font-size: var(--texto-sm);
+  text-align: center;
+}
+
+.textoVacia {
+  max-width: 32rem;
+  color: var(--ui-muted);
+  font-size: var(--texto-sm);
+  line-height: 1.6;
+}
+
+@media (max-width: 440px) {
+  .tabla td,
+  .tabla th {
+    padding: 12px;
+  }
+}
+
+@media print {
+  .scroll {
+    overflow: visible;
+    border-color: #999;
+  }
+
+  .tabla th {
+    background: none;
+    color: inherit;
+  }
+}
