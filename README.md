@@ -167,6 +167,41 @@ La suite incluye los tests unitarios de servicio, los de controladores y algunos
 
 Al terminar, JaCoCo deja el reporte de cobertura en `api/target/site/jacoco/index.html`. Para medir solo los tests unitarios de la capa de servicio (sin base de datos), usar el comando de la [sección 5.2](#52-cobertura-de-tests-unitarios-en-la-capa-de-servicio-requisito-10).
 
+### Generación de preguntas con IA (opcional)
+
+El backend puede generar el **borrador** de una pregunta del banco (nombre, enunciado, descripción y ponderaciones) con un modelo de lenguaje local servido por [Ollama](https://ollama.com), a través de Spring AI. El borrador no se guarda: el consultor lo revisa y lo da de alta con el CU 21, que vuelve a validar todo. Sin Ollama la API arranca y funciona igual; solo falla la generación.
+
+| Modelo | Uso | Memoria aprox. | Tiempo por pregunta* |
+| :--- | :--- | :--- | :--- |
+| `qwen3.5:4b` | Por defecto. Pensado para servidores modestos. | ~4,5 GB | ~5 s |
+| `qwen3.5:9b-nvfp4` | Opcional. Más preciso en preguntas técnicas. | ~8 GB | ~7,5 s |
+
+\* Medido en una Mac con Apple Silicon (memoria unificada). En una PC, la memoria es VRAM si el modelo corre en la GPU o RAM si corre en CPU (más lento, pero funciona). Las etiquetas `nvfp4` solo corren en Mac; en Windows o Linux use las variantes GGUF, por ejemplo `qwen3.5:9b-q4_K_M`.
+
+```bash
+ollama pull qwen3.5:4b
+```
+
+Variables de entorno:
+
+| Variable | Valor por defecto | Descripción |
+| :--- | :--- | :--- |
+| `OLLAMA_URL` | `http://localhost:11434` | Dirección de Ollama. Puede estar en otra máquina. |
+| `IA_MODELO` | `qwen3.5:4b` | Modelo a usar. |
+| `IA_TEMPERATURA` | `0.7` | Variedad de las respuestas. |
+| `IA_INTENTOS` | `3` | Propuestas que se piden hasta que una cumpla las reglas del alta. |
+
+**Ollama en otra máquina:** Ollama no tiene autenticación, así que **no exponga el puerto 11434 a internet**. Conecte las dos máquinas por una red privada (por ejemplo Tailscale), inicie Ollama en el servidor con `OLLAMA_HOST=0.0.0.0` y apunte `OLLAMA_URL` a la IP privada de esa máquina.
+
+Para evaluar la calidad del modelo contra los datos de ejemplo (no corre en el build normal):
+
+```bash
+cd api
+./mvnw test -Dtest=GeneracionPreguntasEvaluacionTests -Dia.evaluar=true -Dia.modelo=qwen3.5:4b
+```
+
+El resultado queda en `api/target/ia-evaluacion-<modelo>.md`.
+
 ---
 
 ## 3. Configuración y Ejecución del Frontend (`/frontend`)
