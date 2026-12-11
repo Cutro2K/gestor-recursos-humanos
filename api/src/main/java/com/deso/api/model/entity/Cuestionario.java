@@ -9,13 +9,10 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -92,6 +89,7 @@ public class Cuestionario {
     private List<BloqueCuestionario> bloques = new ArrayList<>();
 
     // Relación One-to-Many: puntajes por competencia calculados al finalizar (CU 26, obs. 3)
+    // por la estrategia de puntaje (patrón Strategy, ver service.puntaje.EstrategiaPuntaje)
     @OneToMany(mappedBy = "cuestionario", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<ResultadoCompetencia> resultados = new ArrayList<>();
@@ -159,50 +157,5 @@ public class Cuestionario {
                 .filter(b -> !b.estaCompleto())
                 .min(Comparator.comparing(BloqueCuestionario::getNumero))
                 .orElse(null);
-    }
-
-    /**
-     * CU 26, observación (3). Por cada factor: suma de las ponderaciones de las opciones
-     * elegidas dividida la cantidad de preguntas por factor. Por cada competencia: suma de los
-     * puntajes de sus factores dividida la cantidad de factores evaluados. El puntaje total,
-     * que ordena el CU 28, es el promedio de las competencias (escala 0 a 10).
-     */
-    public void calcularResultados() {
-        Map<ModeloCompetencia, Map<ModeloFactor, BigDecimal>> sumas = new LinkedHashMap<>();
-        for (BloqueCuestionario bloque : bloques) {
-            for (PreguntaCuestionario pregunta : bloque.getPreguntas()) {
-                if (pregunta.getRespuesta() == null) {
-                    continue;
-                }
-                ModeloFactor factor = pregunta.getModeloPregunta().getModeloFactor();
-                sumas.computeIfAbsent(factor.getModeloCompetencia(), k -> new LinkedHashMap<>())
-                        .merge(factor, pregunta.getRespuesta().getOpcionCuestionario().getPonderacionSnapshot(),
-                                BigDecimal::add);
-            }
-        }
-
-        resultados.clear();
-        BigDecimal sumaCompetencias = BigDecimal.ZERO;
-        for (Map.Entry<ModeloCompetencia, Map<ModeloFactor, BigDecimal>> porCompetencia : sumas.entrySet()) {
-            ResultadoCompetencia competencia = new ResultadoCompetencia();
-            competencia.setCuestionario(this);
-            competencia.setModeloCompetencia(porCompetencia.getKey());
-            BigDecimal sumaFactores = BigDecimal.ZERO;
-            for (Map.Entry<ModeloFactor, BigDecimal> porFactor : porCompetencia.getValue().entrySet()) {
-                ResultadoFactor factor = new ResultadoFactor();
-                factor.setResultadoCompetencia(competencia);
-                factor.setModeloFactor(porFactor.getKey());
-                factor.setPuntajeObtenido(porFactor.getValue()
-                        .divide(BigDecimal.valueOf(Factor.PREGUNTAS_POR_FACTOR), 2, RoundingMode.HALF_UP));
-                competencia.getFactores().add(factor);
-                sumaFactores = sumaFactores.add(factor.getPuntajeObtenido());
-            }
-            competencia.setPuntajeObtenido(sumaFactores.divide(
-                    BigDecimal.valueOf(competencia.getFactores().size()), 2, RoundingMode.HALF_UP));
-            resultados.add(competencia);
-            sumaCompetencias = sumaCompetencias.add(competencia.getPuntajeObtenido());
-        }
-        puntajeTotal = resultados.isEmpty() ? BigDecimal.ZERO
-                : sumaCompetencias.divide(BigDecimal.valueOf(resultados.size()), 2, RoundingMode.HALF_UP);
     }
 }

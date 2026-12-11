@@ -21,6 +21,7 @@ import com.deso.api.model.entity.PreguntaCuestionario;
 import com.deso.api.model.entity.Puesto;
 import com.deso.api.model.entity.ResultadoCompetencia;
 import com.deso.api.model.enums.EstadoCuestionario;
+import com.deso.api.service.puntaje.PuntajePromedio;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -286,7 +287,7 @@ class GestorCuestionarioTests {
 
     private GestorCuestionario gestor(LocalDateTime ahora) {
         Clock reloj = Clock.fixed(ahora.atZone(ZONA).toInstant(), ZONA);
-        return new GestorCuestionario(cuestionarioDAO, PROPIEDADES, new Random(42), reloj);
+        return new GestorCuestionario(cuestionarioDAO, PROPIEDADES, new PuntajePromedio(), new Random(42), reloj);
     }
 
     private static ModeloCompetencia competencia(ModeloEvaluacion modelo, String nombre, String minimo) {

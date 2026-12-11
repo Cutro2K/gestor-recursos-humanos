@@ -22,6 +22,7 @@ import com.deso.api.model.entity.OpcionCuestionario;
 import com.deso.api.model.entity.PreguntaCuestionario;
 import com.deso.api.model.entity.RespuestaCandidato;
 import com.deso.api.model.enums.EstadoCuestionario;
+import com.deso.api.service.puntaje.EstrategiaPuntaje;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,18 +64,22 @@ public class GestorCuestionario {
 
     private final CuestionarioDAO cuestionarioDAO;
     private final PropiedadesCuestionario propiedadesCuestionario;
+    /** Patrón Strategy: fórmula con la que se puntúa el cuestionario al finalizar. */
+    private final EstrategiaPuntaje estrategiaPuntaje;
     private final Random random;
     private final Clock reloj;
 
     @Autowired
-    public GestorCuestionario(CuestionarioDAO cuestionarioDAO, PropiedadesCuestionario propiedadesCuestionario) {
-        this(cuestionarioDAO, propiedadesCuestionario, new Random(), Clock.systemDefaultZone());
+    public GestorCuestionario(CuestionarioDAO cuestionarioDAO, PropiedadesCuestionario propiedadesCuestionario,
+                              EstrategiaPuntaje estrategiaPuntaje) {
+        this(cuestionarioDAO, propiedadesCuestionario, estrategiaPuntaje, new Random(), Clock.systemDefaultZone());
     }
 
     GestorCuestionario(CuestionarioDAO cuestionarioDAO, PropiedadesCuestionario propiedadesCuestionario,
-                       Random random, Clock reloj) {
+                       EstrategiaPuntaje estrategiaPuntaje, Random random, Clock reloj) {
         this.cuestionarioDAO = cuestionarioDAO;
         this.propiedadesCuestionario = propiedadesCuestionario;
+        this.estrategiaPuntaje = estrategiaPuntaje;
         this.random = random;
         this.reloj = reloj;
     }
@@ -231,9 +236,9 @@ public class GestorCuestionario {
 
     // ---------------------------------------------------------------------------------------
 
-    /** Paso 8: calcula los puntajes (observación 3) y pasa a COMPLETO. */
-    private static void finalizar(Cuestionario cuestionario, LocalDateTime ahora) {
-        cuestionario.calcularResultados();
+    /** Paso 8: calcula los puntajes con la estrategia configurada (observación 3) y pasa a COMPLETO. */
+    private void finalizar(Cuestionario cuestionario, LocalDateTime ahora) {
+        estrategiaPuntaje.calcular(cuestionario);
         cuestionario.setFechaFin(ahora);
         cuestionario.cambiarEstado(EstadoCuestionario.COMPLETO, ahora);
     }
