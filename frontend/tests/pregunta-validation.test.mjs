@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   MENSAJE_SUMA_PONDERACIONES,
+  MENSAJES_CAMPO_VACIO,
+  TITULO_CAMPOS_VACIOS,
+  TITULO_DATOS_INVALIDOS,
+  TITULO_SUMA_PONDERACIONES,
   aPonderaciones,
+  tituloErroresPregunta,
   sumaPonderacionesValida,
   sumarPonderaciones,
   validarPonderaciones,
@@ -55,6 +60,39 @@ test("valida obligatorios y longitudes de nombre (50) y enunciado (255)", () => 
     "El enunciado es obligatorio.",
     "Debe seleccionar una opción de respuesta.",
   ]);
+});
+
+test("la descripción es opcional y admite hasta 200 caracteres", () => {
+  const valores = { 10: "0", 11: "5", 12: "5" };
+  const base = { nombre: "WBS", enunciado: "¿Qué es WBS?", opcionRespuestaId: 3, requiereFactor: false };
+
+  assert.deepEqual(validarPregunta(base, items, valores), []);
+  assert.deepEqual(validarPregunta({ ...base, descripcion: "x".repeat(200) }, items, valores), []);
+  assert.deepEqual(validarPregunta({ ...base, descripcion: "x".repeat(201) }, items, valores), [
+    "La descripción no puede superar los 200 caracteres.",
+  ]);
+});
+
+test("título de error según TP1: campos vacíos, sumatoria o genérico", () => {
+  const base = { nombre: "WBS", enunciado: "¿Qué es WBS?", opcionRespuestaId: 3, requiereFactor: true };
+
+  const sinFactor = validarPregunta({ ...base, factorId: null }, items, { 10: "0", 11: "5", 12: "5" });
+  assert.equal(tituloErroresPregunta(sinFactor), TITULO_CAMPOS_VACIOS);
+
+  const sinPuntaje = validarPregunta({ ...base, factorId: 1 }, items, { 10: "", 11: "5", 12: "5" });
+  assert.equal(tituloErroresPregunta(sinPuntaje), TITULO_CAMPOS_VACIOS);
+
+  assert.equal(tituloErroresPregunta([MENSAJES_CAMPO_VACIO.competencia]), TITULO_CAMPOS_VACIOS);
+
+  const sumaMal = validarPregunta({ ...base, factorId: 1 }, items, { 10: "1", 11: "1", 12: "1" });
+  assert.equal(tituloErroresPregunta(sumaMal), TITULO_SUMA_PONDERACIONES);
+
+  const nombreLargo = validarPregunta({ ...base, factorId: 1, nombre: "x".repeat(51) }, items, {
+    10: "0",
+    11: "5",
+    12: "5",
+  });
+  assert.equal(tituloErroresPregunta(nombreLargo), TITULO_DATOS_INVALIDOS);
 });
 
 test("aPonderaciones arma el payload PonderacionDTO", () => {

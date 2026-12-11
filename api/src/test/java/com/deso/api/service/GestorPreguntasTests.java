@@ -148,20 +148,20 @@ class GestorPreguntasTests {
     }
 
     @Test
-    void actualizar_datosValidos_guardaEnMayusculasYReemplazaPonderaciones() {
+    void actualizar_datosValidos_recortaTextosSinPasarAMayusculasYReemplazaPonderaciones() {
         PreguntaDTO dto = crearDtoValido();
 
         when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
-        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(false);
-        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYNombre(2L, "Preg actualizada")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "Nuevo enunciado")).thenReturn(false);
         when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
         when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PreguntaDTO resultado = gestorPreguntas.actualizar(dto);
 
-        assertEquals("PREG ACTUALIZADA", resultado.getNombre());
-        assertEquals("NUEVO ENUNCIADO", resultado.getEnunciado());
-        assertEquals("NUEVA DESC", resultado.getDescripcion());
+        assertEquals("Preg actualizada", resultado.getNombre());
+        assertEquals("Nuevo enunciado", resultado.getEnunciado());
+        assertEquals("Nueva desc", resultado.getDescripcion());
         assertEquals(2, resultado.getPonderaciones().size());
 
         // Las ponderaciones se reemplazan en la colección de la entidad (cascade + orphanRemoval).
@@ -179,8 +179,8 @@ class GestorPreguntasTests {
         preguntaBase.getPonderaciones().add(anterior);
 
         when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
-        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(false);
-        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYNombre(2L, "Preg actualizada")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "Nuevo enunciado")).thenReturn(false);
         when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
         when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -195,7 +195,7 @@ class GestorPreguntasTests {
         PreguntaDTO dto = crearDtoValido();
 
         when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
-        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(true);
+        when(preguntaDAO.existePorFactorYNombre(2L, "Preg actualizada")).thenReturn(true);
 
         assertThrows(RecursoDuplicadoException.class, () -> gestorPreguntas.actualizar(dto));
         verify(preguntaDAO, never()).guardar(any());
@@ -210,8 +210,8 @@ class GestorPreguntasTests {
         ));
 
         when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
-        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(false);
-        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYNombre(2L, "Preg actualizada")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "Nuevo enunciado")).thenReturn(false);
         when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
 
         IllegalArgumentException error =
@@ -226,8 +226,8 @@ class GestorPreguntasTests {
         dto.setFactorId(999L);
 
         when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
-        when(preguntaDAO.existePorFactorYNombre(2L, "PREG ACTUALIZADA")).thenReturn(false);
-        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYNombre(2L, "Preg actualizada")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "Nuevo enunciado")).thenReturn(false);
         when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
         when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -244,12 +244,52 @@ class GestorPreguntasTests {
         dto.setNombre("preg 1");
 
         when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
-        when(preguntaDAO.existePorFactorYEnunciado(2L, "NUEVO ENUNCIADO")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "Nuevo enunciado")).thenReturn(false);
         when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
         when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        assertEquals("PREG 1", gestorPreguntas.actualizar(dto).getNombre());
+        assertEquals("preg 1", gestorPreguntas.actualizar(dto).getNombre());
         verify(preguntaDAO, never()).existePorFactorYNombre(any(), any());
+    }
+
+    @Test
+    void actualizar_conActivaFalse_inactivaLaPregunta() {
+        PreguntaDTO dto = crearDtoValido();
+        dto.setActiva(false);
+        prepararActualizacionValida();
+
+        PreguntaDTO resultado = gestorPreguntas.actualizar(dto);
+
+        assertFalse(preguntaBase.getActiva());
+        assertFalse(resultado.getActiva());
+    }
+
+    @Test
+    void actualizar_sinActiva_conservaElEstadoActual() {
+        preguntaBase.setActiva(false);
+        PreguntaDTO dto = crearDtoValido();
+        dto.setActiva(null);
+        prepararActualizacionValida();
+
+        gestorPreguntas.actualizar(dto);
+
+        assertFalse(preguntaBase.getActiva());
+    }
+
+    @Test
+    void darDeAlta_conActivaFalse_creaLaPreguntaInactiva() {
+        PreguntaDTO dto = crearDtoAlta();
+        dto.setActiva(false);
+
+        when(factorDAO.buscarPorId(2L)).thenReturn(Optional.of(preguntaBase.getFactor()));
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "Nueva pregunta")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "¿Enunciado nuevo?")).thenReturn(false);
+        when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PreguntaDTO resultado = gestorPreguntas.darDeAlta(dto);
+
+        assertFalse(resultado.getActiva());
     }
 
     @Test
@@ -384,15 +424,23 @@ class GestorPreguntasTests {
         verify(auditoriaDAO, never()).guardar(any());
     }
 
+    private void prepararActualizacionValida() {
+        when(preguntaDAO.buscarPorId(100L)).thenReturn(Optional.of(preguntaBase));
+        when(preguntaDAO.existePorFactorYNombre(2L, "Preg actualizada")).thenReturn(false);
+        when(preguntaDAO.existePorFactorYEnunciado(2L, "Nuevo enunciado")).thenReturn(false);
+        when(opcionRespuestaDAO.buscarPorId(3L)).thenReturn(Optional.of(opcionBase));
+        when(preguntaDAO.guardar(any(Pregunta.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
     private PreguntaDTO crearDtoValido() {
         return new PreguntaDTO(
                 100L,
                 1L,
                 2L,
                 3L,
-                "preg actualizada",
-                "nuevo enunciado",
-                "nueva desc",
+                "  Preg actualizada ",
+                "Nuevo enunciado",
+                "Nueva desc",
                 true,
                 List.of(
                         new PonderacionDTO(10L, new BigDecimal("6.00")),

@@ -29,7 +29,6 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -70,7 +69,10 @@ public class GestorPreguntas {
         this.auditoriaDAO = auditoriaDAO;
     }
 
-    /** CU 21. Los textos solo se recortan (la especificación no pide mayúsculas). */
+    /**
+     * CU 21. Los textos solo se recortan (la especificación no pide mayúsculas). El estado
+     * (Activa/Inactiva, TP1 CU021) se toma de {@code activa}; si no llega, la pregunta nace activa.
+     */
     @Transactional
     public PreguntaDTO darDeAlta(PreguntaDTO datos) {
         if (datos.getFactorId() == null) {
@@ -85,9 +87,9 @@ public class GestorPreguntas {
 
         OpcionRespuesta opcion = obtenerOpcionVigente(datos.getOpcionRespuestaId());
 
-        String nombre = normalizar(datos.getNombre(), false);
-        String enunciado = normalizar(datos.getEnunciado(), false);
-        String descripcion = normalizar(datos.getDescripcion(), false);
+        String nombre = normalizar(datos.getNombre());
+        String enunciado = normalizar(datos.getEnunciado());
+        String descripcion = normalizar(datos.getDescripcion());
 
         validarUnicidad(factor.getId(), nombre, enunciado, null);
         Map<Long, BigDecimal> ponderaciones = validarPonderaciones(opcion, datos.getPonderaciones());
@@ -98,7 +100,7 @@ public class GestorPreguntas {
         nueva.setNombre(nombre);
         nueva.setEnunciado(enunciado);
         nueva.setDescripcion(descripcion);
-        nueva.setActiva(true);
+        nueva.setActiva(datos.getActiva() == null || datos.getActiva());
         nueva.setEliminada(false);
         asignarPonderaciones(nueva, opcion, ponderaciones);
 
@@ -130,16 +132,16 @@ public class GestorPreguntas {
 
     /**
      * CU 22. La competencia y el factor quedan fijos: se ignora cualquier {@code factorId} recibido.
-     * Los textos se guardan en mayúsculas (comportamiento original de CU 22, sin respaldo explícito
-     * en la especificación).
+     * Los textos solo se recortan, igual que en el alta. El estado (Activa/Inactiva) se aplica si
+     * llega {@code activa}; si es {@code null}, se conserva el actual.
      */
     @Transactional
     public PreguntaDTO actualizar(PreguntaDTO datos) {
         Pregunta existente = obtenerActivaPorId(datos.getId());
 
-        String nombre = normalizar(datos.getNombre(), true);
-        String enunciado = normalizar(datos.getEnunciado(), true);
-        String descripcion = normalizar(datos.getDescripcion(), true);
+        String nombre = normalizar(datos.getNombre());
+        String enunciado = normalizar(datos.getEnunciado());
+        String descripcion = normalizar(datos.getDescripcion());
 
         validarUnicidad(existente.getFactor().getId(), nombre, enunciado, existente);
         OpcionRespuesta opcion = obtenerOpcionVigente(datos.getOpcionRespuestaId());
@@ -149,6 +151,9 @@ public class GestorPreguntas {
         existente.setEnunciado(enunciado);
         existente.setDescripcion(descripcion);
         existente.setOpcionRespuesta(opcion);
+        if (datos.getActiva() != null) {
+            existente.setActiva(datos.getActiva());
+        }
 
         // Se vacía la colección y se sincroniza (flush en guardar) para que los DELETE de
         // pregunta_item_opcion salgan antes que los INSERT: si se conserva un ítem, la PK compuesta
@@ -205,18 +210,15 @@ public class GestorPreguntas {
     }
 
     /**
-     * Recorta el texto (vacío pasa a {@code null}) y, si se pide, lo pasa a mayúsculas.
+     * Recorta el texto (vacío pasa a {@code null}) sin cambiar mayúsculas ni minúsculas.
      * Único punto de normalización de alta y modificación.
      */
-    private String normalizar(String valor, boolean aMayusculas) {
+    private String normalizar(String valor) {
         if (valor == null) {
             return null;
         }
         String recortado = valor.strip();
-        if (recortado.isEmpty()) {
-            return null;
-        }
-        return aMayusculas ? recortado.toUpperCase(Locale.ROOT) : recortado;
+        return recortado.isEmpty() ? null : recortado;
     }
 
     /**

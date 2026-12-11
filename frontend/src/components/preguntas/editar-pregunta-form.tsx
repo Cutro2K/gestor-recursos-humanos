@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Spinner, Stack, useToast } from "react-ui-lib";
+import { Button, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { ApiError } from "@/service/api";
 import { obtenerCompetencia } from "@/service/competencias";
 import { obtenerFactorPorId } from "@/service/factores";
@@ -13,7 +13,6 @@ import {
   obtenerPregunta,
 } from "@/service/preguntas";
 import type { ItemOpcion, OpcionRespuestaResumen } from "@/service/preguntas";
-import { EliminarPreguntaModal } from "./eliminar-pregunta-modal";
 import {
   aPonderaciones,
   sumaPonderacionesValida,
@@ -21,11 +20,8 @@ import {
   validarPregunta,
 } from "./pregunta-validation";
 
-const inputBaseClass =
-  "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
-
-const inputReadOnlyClass =
-  "w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500 cursor-not-allowed";
+const controlClass =
+  "rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm";
 
 /** CU 22: modificar pregunta. La competencia y el factor se muestran de solo lectura. */
 export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
@@ -36,7 +32,6 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
   const [guardando, setGuardando] = useState(false);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
-  const [modalEliminarAbierto, setModalEliminarAbierto] = useState(false);
 
   // Campos de solo lectura
   const [competenciaNombre, setCompetenciaNombre] = useState("");
@@ -46,6 +41,7 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
   const [nombre, setNombre] = useState("");
   const [enunciado, setEnunciado] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [activa, setActiva] = useState(true);
   const [opcionRespuestaId, setOpcionRespuestaId] = useState<number>(0);
 
   // Opciones de respuesta e ítems con ponderación
@@ -79,6 +75,7 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
         setNombre(pregunta.nombre);
         setEnunciado(pregunta.enunciado);
         setDescripcion(pregunta.descripcion ?? "");
+        setActiva(pregunta.activa);
         setOpcionRespuestaId(pregunta.opcionRespuestaId);
         setOpcionesDisponibles(opciones);
         setItemsOpcion(opcionDetalle.items);
@@ -149,13 +146,14 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
       setGuardando(true);
       setErrores([]);
 
-      // El backend también normaliza a mayúsculas en la modificación (CU 22).
+      // Se respetan mayúsculas y minúsculas tal como se escriben (igual que el alta, CU 21).
       await modificarPregunta(preguntaId, {
         opcionRespuestaId,
-        nombre: nombre.trim().toUpperCase(),
-        enunciado: enunciado.trim().toUpperCase(),
-        descripcion: descripcion.trim() ? descripcion.trim().toUpperCase() : undefined,
+        nombre: nombre.trim(),
+        enunciado: enunciado.trim(),
+        descripcion: descripcion.trim() || undefined,
         ponderaciones: aPonderaciones(itemsOpcion, ponderaciones),
+        activa,
       });
 
       toast({ title: "La operación ha culminado con éxito" });
@@ -174,243 +172,216 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
 
   if (cargando) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8">
-        <Stack direction="row" gap="sm" align="center">
-          <Spinner />
-          <span className="text-sm text-slate-500">Cargando pregunta...</span>
-        </Stack>
+      <div className="flex justify-center py-12">
+        <Spinner />
       </div>
     );
   }
 
   if (errorCarga) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8">
+      <Surface className="p-6">
         <Stack gap="md">
-          <p className="text-sm text-slate-700">{errorCarga}</p>
+          <p className="text-sm">{errorCarga}</p>
           <div>
             <Button variant="secondary" onClick={() => router.push("/preguntas")}>
               Volver al listado
             </Button>
           </div>
         </Stack>
-      </div>
+      </Surface>
     );
   }
 
   return (
-    <>
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {errores.length > 0 && (
-          <div className="rounded-2xl border border-red-200 bg-red-50/80 p-4">
-            <p className="mb-1.5 text-sm font-medium text-red-800">
-              Revisá los siguientes campos antes de guardar:
-            </p>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-red-700">
-              {errores.map((err, idx) => (
-                <li key={idx}>{err}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+    <Surface className="p-6">
+      <form onSubmit={handleSubmit}>
+        <Stack gap="md">
+          {errores.length > 0 && (
+            <div className="rounded-md border border-red-200 bg-red-50 p-4">
+              <p className="mb-1.5 text-sm font-medium text-red-800">
+                Revisá los siguientes campos antes de guardar:
+              </p>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-red-700">
+                {errores.map((err, idx) => (
+                  <li key={idx}>{err}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-        {/* Tarjeta 1: Datos de la pregunta */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">
-          <div className="mb-5 border-b border-slate-100 pb-4">
-            <h2 className="text-base font-semibold text-slate-900">Datos generales</h2>
-            <p className="text-sm text-slate-500">
-              La competencia y el factor asociados no se pueden modificar.
-            </p>
-          </div>
-
-          <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-slate-500">
-                  Competencia (solo lectura)
-                </span>
-                <input
-                  type="text"
-                  value={competenciaNombre}
-                  readOnly
-                  disabled
-                  className={inputReadOnlyClass}
-                />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="competencia" className="text-sm font-medium">
+                Competencia (solo lectura)
               </label>
-
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-slate-500">
-                  Factor (solo lectura)
-                </span>
-                <input
-                  type="text"
-                  value={factorNombre}
-                  readOnly
-                  disabled
-                  className={inputReadOnlyClass}
-                />
-              </label>
+              <input
+                id="competencia"
+                type="text"
+                value={competenciaNombre}
+                readOnly
+                disabled
+                className={`${controlClass} disabled:opacity-50`}
+              />
             </div>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-slate-700">
-                Nombre de pregunta <span className="text-red-500">*</span>
-              </span>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="factor" className="text-sm font-medium">
+                Factor (solo lectura)
+              </label>
               <input
+                id="factor"
                 type="text"
-                maxLength={50}
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value.toUpperCase())}
-                className={`${inputBaseClass} uppercase`}
+                value={factorNombre}
+                readOnly
+                disabled
+                className={`${controlClass} disabled:opacity-50`}
               />
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-slate-700">
-                Pregunta <span className="text-red-500">*</span>
-              </span>
-              <textarea
-                rows={3}
-                maxLength={255}
-                value={enunciado}
-                onChange={(e) => setEnunciado(e.target.value.toUpperCase())}
-                className={`${inputBaseClass} uppercase`}
-              />
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-slate-700">
-                Descripción <span className="font-normal text-slate-400">(opcional)</span>
-              </span>
-              <textarea
-                rows={2}
-                value={descripcion}
-                onChange={(e) => setDescripcion(e.target.value.toUpperCase())}
-                className={`${inputBaseClass} uppercase`}
-              />
-            </label>
-          </div>
-        </section>
-
-        {/* Tarjeta 2: Opción de respuesta y ponderaciones */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">
-          <div className="mb-5 border-b border-slate-100 pb-4">
-            <h2 className="text-base font-semibold text-slate-900">
-              Opción de respuesta y ponderaciones
-            </h2>
-            <p className="text-sm text-slate-500">
-              Distribuí los puntajes de cada alternativa hasta sumar exactamente 10 puntos.
-            </p>
+            </div>
           </div>
 
-          <div className="space-y-5">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-slate-700">
-                Opción de respuesta <span className="text-red-500">*</span>
-              </span>
-              <select
-                value={opcionRespuestaId}
-                onChange={(e) => handleCambiarOpcion(Number(e.target.value))}
-                className={inputBaseClass}
-              >
-                <option value={0}>Seleccionar...</option>
-                {opcionesDisponibles.map((op) => (
-                  <option key={op.id} value={op.id}>
-                    {op.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <TextField
+            label="Nombre *"
+            maxLength={50}
+            required
+            value={nombre}
+            onChange={setNombre}
+          />
 
-            {itemsOpcion.length > 0 && (
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      <th className="px-4 py-3">Orden</th>
-                      <th className="px-4 py-3">Descripción</th>
-                      <th className="px-4 py-3">Ponderación</th>
+          <TextField
+            label="Enunciado *"
+            maxLength={255}
+            required
+            value={enunciado}
+            onChange={setEnunciado}
+          />
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="descripcion" className="text-sm font-medium">
+              Descripción
+            </label>
+            <textarea
+              id="descripcion"
+              rows={3}
+              maxLength={200}
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+              placeholder="Descripción opcional para uso interno del consultor..."
+              className={controlClass}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="estado" className="text-sm font-medium">
+              Estado *
+            </label>
+            <select
+              id="estado"
+              value={activa ? "true" : "false"}
+              onChange={(e) => setActiva(e.target.value === "true")}
+              className={controlClass}
+            >
+              <option value="true">Activa</option>
+              <option value="false">Inactiva</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="opcion-respuesta" className="text-sm font-medium">
+              Opción de Respuesta *
+            </label>
+            <select
+              id="opcion-respuesta"
+              required
+              value={opcionRespuestaId}
+              onChange={(e) => handleCambiarOpcion(Number(e.target.value))}
+              className={controlClass}
+            >
+              <option value={0}>Seleccioná una plantilla de respuestas...</option>
+              {opcionesDisponibles.map((op) => (
+                <option key={op.id} value={op.id}>
+                  {op.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {itemsOpcion.length > 0 && (
+            <div className="rounded-md border border-[var(--ui-border)] p-4">
+              <h2 className="mb-1 text-sm font-semibold">Ponderación por ítem *</h2>
+              <p className="mb-3 text-xs opacity-75">
+                Los puntajes deben ser mayores o iguales a 0 y sumar exactamente 10.
+              </p>
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--ui-border)]">
+                    <th className="px-2 py-2 font-medium">Orden</th>
+                    <th className="px-2 py-2 font-medium">Opción</th>
+                    <th className="px-2 py-2 font-medium">Puntaje (≥ 0)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {itemsOpcion.map((item) => (
+                    <tr key={item.id} className="border-b border-[var(--ui-border)] last:border-b-0">
+                      <td className="px-2 py-2">{item.orden}</td>
+                      <td className="px-2 py-2">{item.descripcion}</td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          max="10"
+                          required
+                          value={ponderaciones[item.id] ?? "0"}
+                          onChange={(e) =>
+                            setPonderaciones((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          className="w-28 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 py-1 text-sm"
+                        />
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {itemsOpcion.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/60">
-                        <td className="px-4 py-3 font-medium text-slate-500">{item.orden}</td>
-                        <td className="px-4 py-3 text-slate-800">{item.descripcion}</td>
-                        <td className="px-4 py-3">
-                          <input
-                            type="number"
-                            min={0}
-                            max={10}
-                            step="0.01"
-                            value={ponderaciones[item.id] ?? "0"}
-                            onChange={(e) =>
-                              setPonderaciones((prev) => ({
-                                ...prev,
-                                [item.id]: e.target.value,
-                              }))
-                            }
-                            className="w-28 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/70 px-4 py-3 text-xs">
-                  <span className="text-slate-500">Total de ponderaciones</span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                      sumaValida
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {sumaPonderaciones} / 10
-                  </span>
-                </div>
+                  ))}
+                </tbody>
+              </table>
+              <div className="mt-3 flex items-center justify-between text-xs">
+                <span className="opacity-75">Total de puntajes</span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                    sumaValida ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {sumaPonderaciones} / 10
+                </span>
               </div>
-            )}
-          </div>
-        </section>
+            </div>
+          )}
 
-        {/* Barra de acciones */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={guardando}
-            onClick={() => setModalEliminarAbierto(true)}
-          >
-            Eliminar pregunta
-          </Button>
-
-          <Stack direction="row" gap="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <Button
               type="button"
-              variant="secondary"
+              variant="destructive"
               disabled={guardando}
-              onClick={() => router.push("/preguntas")}
+              onClick={() => router.push(`/preguntas/${preguntaId}/baja`)}
             >
-              Cancelar
+              Eliminar pregunta
             </Button>
-            <Button type="submit" disabled={guardando}>
-              {guardando ? "Guardando..." : "Aceptar"}
-            </Button>
-          </Stack>
-        </div>
-      </form>
 
-      <EliminarPreguntaModal
-        open={modalEliminarAbierto}
-        pregunta={{ id: preguntaId, nombre }}
-        onClose={() => setModalEliminarAbierto(false)}
-        onEliminada={() => {
-          router.push("/preguntas");
-          router.refresh();
-        }}
-      />
-    </>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={guardando}
+                onClick={() => router.push("/preguntas")}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={guardando}>
+                {guardando ? "Guardando..." : "Aceptar"}
+              </Button>
+            </div>
+          </div>
+        </Stack>
+      </form>
+    </Surface>
   );
 }

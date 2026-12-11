@@ -223,6 +223,66 @@ class GestorReportesTests {
     }
 
     @Test
+    void emitirOrdenMeritoInformaEstadoEfectivoDeCuestionariosVencidos() {
+        Puesto puesto = new Puesto();
+        puesto.setId(1L);
+        puesto.setCodigo("P-01");
+        puesto.setNombre("Dev");
+        puesto.setEmpresa("Acme");
+
+        Evaluacion evaluacion = new Evaluacion();
+        evaluacion.setId(40L);
+        evaluacion.setPuesto(puesto);
+        evaluacion.setFechaCreacion(LocalDateTime.now());
+
+        LocalDateTime ahora = LocalDateTime.now();
+
+        // ACTIVO generado hace 2 días con 60 minutos máximos -> vencido, se informa SIN_CONTESTAR
+        Cuestionario activoVencido = cuestionario(
+                501L, evaluacion, candidato(1L, "Acosta", "Ana", "20000001"), EstadoCuestionario.ACTIVO, null);
+        activoVencido.setFechaGeneracion(ahora.minusDays(2));
+        activoVencido.setMinutosMaximosActivo(60);
+
+        // ACTIVO recién generado -> sigue ACTIVO
+        Cuestionario activoVigente = cuestionario(
+                502L, evaluacion, candidato(2L, "Benítez", "Bruno", "20000002"), EstadoCuestionario.ACTIVO, null);
+        activoVigente.setFechaGeneracion(ahora);
+        activoVigente.setMinutosMaximosActivo(60);
+
+        // EN_PROCESO iniciado hace 2 horas con 30 minutos de resolución -> vencido, se informa INCOMPLETO
+        Cuestionario enProcesoVencido = cuestionario(
+                503L, evaluacion, candidato(3L, "Castro", "Carla", "20000003"), EstadoCuestionario.EN_PROCESO, null);
+        enProcesoVencido.setFechaInicio(ahora.minusHours(2));
+        enProcesoVencido.setMinutosMaximosResolucion(30);
+
+        // EN_PROCESO recién iniciado -> sigue EN_PROCESO
+        Cuestionario enProcesoVigente = cuestionario(
+                504L, evaluacion, candidato(4L, "Díaz", "Diego", "20000004"), EstadoCuestionario.EN_PROCESO, null);
+        enProcesoVigente.setFechaInicio(ahora);
+        enProcesoVigente.setMinutosMaximosResolucion(30);
+
+        evaluacion.setCuestionarios(List.of(activoVencido, activoVigente, enProcesoVencido, enProcesoVigente));
+
+        when(evaluacionDAO.buscarConCuestionarios(40L)).thenReturn(Optional.of(evaluacion));
+        when(evaluacionDAO.listarCompetenciasModelo(40L)).thenReturn(List.of());
+        when(resultadoCompetenciaDAO.buscarPorEvaluacion(40L)).thenReturn(List.of());
+
+        OrdenMeritoDTO resultado = gestorReportes.emitirOrdenMerito(40L, CONSULTOR_ID);
+
+        assertThat(resultado.candidatos())
+                .extracting(LineaOrdenMeritoDTO::apellido, LineaOrdenMeritoDTO::estado)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("Acosta", EstadoCuestionario.SIN_CONTESTAR),
+                        org.assertj.core.groups.Tuple.tuple("Benítez", EstadoCuestionario.ACTIVO),
+                        org.assertj.core.groups.Tuple.tuple("Castro", EstadoCuestionario.INCOMPLETO),
+                        org.assertj.core.groups.Tuple.tuple("Díaz", EstadoCuestionario.EN_PROCESO));
+        assertThat(resultado.cumplenMinimos()).isEmpty();
+        // No se persiste: la entidad conserva su estado original.
+        assertThat(activoVencido.getEstado()).isEqualTo(EstadoCuestionario.ACTIVO);
+        assertThat(enProcesoVencido.getEstado()).isEqualTo(EstadoCuestionario.EN_PROCESO);
+    }
+
+    @Test
     void emitirOrdenMeritoLanzaNotFoundSiEvaluacionNoExisteOEsNula() {
         when(evaluacionDAO.buscarConCuestionarios(999L)).thenReturn(Optional.empty());
 
