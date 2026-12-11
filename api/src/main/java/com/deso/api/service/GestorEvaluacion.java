@@ -32,19 +32,11 @@ import com.deso.api.model.entity.Pregunta;
 import com.deso.api.model.entity.PreguntaItemOpcion;
 import com.deso.api.model.entity.Puesto;
 import com.deso.api.model.enums.EstadoCuestionario;
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.Font;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.ss.usermodel.Workbook;
+import com.deso.api.service.planilla.ExportadorPlanilla;
+import com.deso.api.service.planilla.Planilla;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.text.Normalizer;
@@ -79,8 +71,6 @@ public class GestorEvaluacion {
     /** Preguntas que el CU 26 sortea por factor: un factor con menos no puede evaluarse. */
     static final int PREGUNTAS_POR_FACTOR = Factor.PREGUNTAS_POR_FACTOR;
 
-    static final String TIPO_MIME_XLS = "application/vnd.ms-excel";
-
     private static final String LETRAS_CLAVE = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     private static final String DIGITOS_CLAVE = "23456789";
     private static final String CARACTERES_CLAVE = LETRAS_CLAVE + DIGITOS_CLAVE;
@@ -99,6 +89,8 @@ public class GestorEvaluacion {
     private final PreguntaDAO preguntaDAO;
     private final ConsultorDAO consultorDAO;
     private final PropiedadesCuestionario propiedadesCuestionario;
+    /** Patrón Adapter: genera el archivo de claves sin que el gestor dependa de Apache POI. */
+    private final ExportadorPlanilla exportadorPlanilla;
 
     public GestorEvaluacion(
             EvaluacionDAO evaluacionDAO,
@@ -107,7 +99,8 @@ public class GestorEvaluacion {
             CuestionarioDAO cuestionarioDAO,
             PreguntaDAO preguntaDAO,
             ConsultorDAO consultorDAO,
-            PropiedadesCuestionario propiedadesCuestionario) {
+            PropiedadesCuestionario propiedadesCuestionario,
+            ExportadorPlanilla exportadorPlanilla) {
         this.evaluacionDAO = evaluacionDAO;
         this.puestoDAO = puestoDAO;
         this.candidatoDAO = candidatoDAO;
@@ -115,6 +108,7 @@ public class GestorEvaluacion {
         this.preguntaDAO = preguntaDAO;
         this.consultorDAO = consultorDAO;
         this.propiedadesCuestionario = propiedadesCuestionario;
+        this.exportadorPlanilla = exportadorPlanilla;
     }
 
     /** Puestos que se pueden elegir para evaluar (paso 8). */
@@ -212,43 +206,33 @@ public class GestorEvaluacion {
         return aResultado(evaluacionDAO.guardar(evaluacion));
     }
 
-    /** Pasos 15 a 17: arma el archivo Excel con los candidatos evaluados y sus claves. */
+    /**
+     * Pasos 15 a 17: arma la planilla con los candidatos evaluados y sus claves y la exporta con
+     * el {@link ExportadorPlanilla} inyectado (archivo .xls).
+     */
     @Transactional(readOnly = true)
     public ArchivoDTO exportarClavesExcel(Long evaluacionId) {
         Evaluacion evaluacion = evaluacionDAO.buscarConCuestionarios(evaluacionId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No se encontró la evaluación con ID " + evaluacionId + "."));
 
-        try (Workbook libro = new HSSFWorkbook(); ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
-            Sheet hoja = libro.createSheet("Claves de ingreso");
-            CellStyle negrita = libro.createCellStyle();
-            Font fuente = libro.createFont();
-            fuente.setBold(true);
-            negrita.setFont(fuente);
-
-            Puesto puesto = evaluacion.getPuesto();
-            escribirDato(hoja, 0, negrita, "Función o puesto", puesto.getNombre() + " (" + puesto.getEmpresa() + ")");
-            escribirDato(hoja, 1, negrita, "Fecha de generación", evaluacion.getFechaCreacion().format(FORMATO_FECHA_EXCEL));
-            escribirFila(hoja, 3, negrita, "Apellido", "Nombre", "Tipo de documento", "Nro. de documento", "Clave de ingreso");
-
-            int fila = 4;
-            for (CredencialCuestionarioDTO credencial : credenciales(evaluacion)) {
-                escribirFila(hoja, fila++, null,
-                        credencial.apellido(),
-                        credencial.nombre(),
-                        credencial.tipoDocumento().name(),
-                        credencial.nroDocumento(),
-                        credencial.claveIngreso());
-            }
-            for (int columna = 0; columna < 5; columna++) {
-                hoja.autoSizeColumn(columna);
-            }
-
-            libro.write(salida);
-            return new ArchivoDTO(evaluacion.getNombreArchivoExcel(), TIPO_MIME_XLS, salida.toByteArray());
-        } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo generar el archivo Excel de la evaluación.", e);
-        }
+        Puesto puesto = evaluacion.getPuesto();
+        Planilla planilla = new Planilla(
+                "Claves de ingreso",
+                List.of(
+                        new Planilla.Dato("Función o puesto", puesto.getNombre() + " (" + puesto.getEmpresa() + ")"),
+                        new Planilla.Dato("Fecha de generación", evaluacion.getFechaCreacion().format(FORMATO_FECHA_EXCEL))),
+                List.of("Apellido", "Nombre", "Tipo de documento", "Nro. de documento", "Clave de ingreso"),
+                credenciales(evaluacion).stream()
+                        .map(credencial -> Arrays.asList(
+                                credencial.apellido(),
+                                credencial.nombre(),
+                                credencial.tipoDocumento().name(),
+                                credencial.nroDocumento(),
+                                credencial.claveIngreso()))
+                        .toList());
+        return new ArchivoDTO(
+                evaluacion.getNombreArchivoExcel(), exportadorPlanilla.tipoMime(), exportadorPlanilla.exportar(planilla));
     }
 
     // ---------------------------------------------------------------------------------------
@@ -417,26 +401,6 @@ public class GestorEvaluacion {
                         .thenComparing(CredencialCuestionarioDTO::nombre, String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(CredencialCuestionarioDTO::candidatoId))
                 .toList();
-    }
-
-    /** Fila "etiqueta: valor" del encabezado del archivo, con la etiqueta en negrita. */
-    private static void escribirDato(Sheet hoja, int numero, CellStyle estiloEtiqueta, String etiqueta, String valor) {
-        Row fila = hoja.createRow(numero);
-        Cell celdaEtiqueta = fila.createCell(0);
-        celdaEtiqueta.setCellValue(etiqueta);
-        celdaEtiqueta.setCellStyle(estiloEtiqueta);
-        fila.createCell(1).setCellValue(valor);
-    }
-
-    private static void escribirFila(Sheet hoja, int numero, CellStyle estilo, String... valores) {
-        Row fila = hoja.createRow(numero);
-        for (int i = 0; i < valores.length; i++) {
-            Cell celda = fila.createCell(i);
-            celda.setCellValue(valores[i]);
-            if (estilo != null) {
-                celda.setCellStyle(estilo);
-            }
-        }
     }
 
     private record OpcionModelo(ItemOpcion item, BigDecimal ponderacion) {}

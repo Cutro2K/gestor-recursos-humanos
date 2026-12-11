@@ -13,15 +13,12 @@ import com.deso.api.exception.ReglaNegocioException;
 import com.deso.api.model.entity.BloqueCuestionario;
 import com.deso.api.model.entity.Cuestionario;
 import com.deso.api.model.entity.Factor;
-import com.deso.api.model.entity.ModeloCompetencia;
-import com.deso.api.model.entity.ModeloEvaluacion;
-import com.deso.api.model.entity.ModeloFactor;
-import com.deso.api.model.entity.ModeloOpcion;
-import com.deso.api.model.entity.ModeloPregunta;
 import com.deso.api.model.entity.OpcionCuestionario;
 import com.deso.api.model.entity.PreguntaCuestionario;
 import com.deso.api.model.entity.RespuestaCandidato;
 import com.deso.api.model.enums.EstadoCuestionario;
+import com.deso.api.service.cuestionario.CuestionarioBuilder;
+import com.deso.api.service.puntaje.EstrategiaPuntaje;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,8 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,20 +49,31 @@ public class GestorCuestionario {
 
     static final String MENSAJE_COMPLETADO = "El Cuestionario ha sido completado con éxito.";
 
+    /** Aviso de los flujos 1.A y 1.B según el estado al que pasó el cuestionario al vencer. */
+    private static final Map<EstadoCuestionario, String> AVISOS_VENCIMIENTO = Map.of(
+            EstadoCuestionario.SIN_CONTESTAR,
+            "El cuestionario superó el tiempo máximo permitido en estado activo y quedó Sin Contestar.",
+            EstadoCuestionario.INCOMPLETO,
+            "Superó el tiempo máximo para completar el cuestionario. El cuestionario quedó Incompleto.");
+
     private final CuestionarioDAO cuestionarioDAO;
     private final PropiedadesCuestionario propiedadesCuestionario;
+    /** Patrón Strategy: fórmula con la que se puntúa el cuestionario al finalizar. */
+    private final EstrategiaPuntaje estrategiaPuntaje;
     private final Random random;
     private final Clock reloj;
 
     @Autowired
-    public GestorCuestionario(CuestionarioDAO cuestionarioDAO, PropiedadesCuestionario propiedadesCuestionario) {
-        this(cuestionarioDAO, propiedadesCuestionario, new Random(), Clock.systemDefaultZone());
+    public GestorCuestionario(CuestionarioDAO cuestionarioDAO, PropiedadesCuestionario propiedadesCuestionario,
+                              EstrategiaPuntaje estrategiaPuntaje) {
+        this(cuestionarioDAO, propiedadesCuestionario, estrategiaPuntaje, new Random(), Clock.systemDefaultZone());
     }
 
     GestorCuestionario(CuestionarioDAO cuestionarioDAO, PropiedadesCuestionario propiedadesCuestionario,
-                       Random random, Clock reloj) {
+                       EstrategiaPuntaje estrategiaPuntaje, Random random, Clock reloj) {
         this.cuestionarioDAO = cuestionarioDAO;
         this.propiedadesCuestionario = propiedadesCuestionario;
+        this.estrategiaPuntaje = estrategiaPuntaje;
         this.random = random;
         this.reloj = reloj;
     }
@@ -80,9 +86,9 @@ public class GestorCuestionario {
     }
 
     /**
-     * Pasos 2 y 3 (Aceptar instrucciones): sortea {@link Factor#PREGUNTAS_POR_FACTOR} preguntas al
-     * azar por factor, las mezcla entre factores y competencias, las agrupa en bloques, registra
-     * el inicio y pasa a EN_PROCESO. Si ya estaba EN_PROCESO (flujo 1.C) no vuelve a sortear.
+     * Pasos 2 y 3 (Aceptar instrucciones): arma las preguntas con {@link CuestionarioBuilder}
+     * ({@link Factor#PREGUNTAS_POR_FACTOR} al azar por factor, mezcladas y agrupadas en bloques),
+     * registra el inicio y pasa a EN_PROCESO. Si ya estaba EN_PROCESO (flujo 1.C) no vuelve a sortear.
      */
     @Transactional(noRollbackFor = ReglaNegocioException.class)
     public CuestionarioDTO iniciarCuestionario(Long cuestionarioId) {
@@ -93,31 +99,12 @@ public class GestorCuestionario {
             return mapear(cuestionario, null);
         }
 
-        ModeloEvaluacion modelo = cuestionario.getEvaluacion().getModelo();
-        List<ModeloPregunta> elegidas = new ArrayList<>();
-        for (ModeloCompetencia competencia : modelo == null ? List.<ModeloCompetencia>of() : modelo.getCompetencias()) {
-            for (ModeloFactor factor : competencia.getFactores()) {
-                List<ModeloPregunta> universo = new ArrayList<>(factor.getPreguntas());
-                Collections.shuffle(universo, random);
-                elegidas.addAll(universo.subList(0, Math.min(Factor.PREGUNTAS_POR_FACTOR, universo.size())));
-            }
-        }
-        if (elegidas.isEmpty()) {
-            throw new ReglaNegocioException("El modelo de la evaluación no tiene preguntas para armar el cuestionario.");
-        }
-        Collections.shuffle(elegidas, random);
-
-        int porBloque = cuestionario.getPreguntasPorBloque();
-        for (int inicio = 0; inicio < elegidas.size(); inicio += porBloque) {
-            BloqueCuestionario bloque = new BloqueCuestionario();
-            bloque.setCuestionario(cuestionario);
-            bloque.setNumero(inicio / porBloque + 1);
-            List<ModeloPregunta> grupo = elegidas.subList(inicio, Math.min(inicio + porBloque, elegidas.size()));
-            for (int i = 0; i < grupo.size(); i++) {
-                bloque.getPreguntas().add(crearPregunta(bloque, grupo.get(i), i + 1));
-            }
-            cuestionario.getBloques().add(bloque);
-        }
+        CuestionarioBuilder.para(cuestionario)
+                .conModelo(cuestionario.getEvaluacion().getModelo())
+                .preguntasPorFactor(Factor.PREGUNTAS_POR_FACTOR)
+                .preguntasPorBloque(cuestionario.getPreguntasPorBloque())
+                .sorteandoCon(random)
+                .construir();
         cuestionario.setFechaInicio(ahora);
         cuestionario.cambiarEstado(EstadoCuestionario.EN_PROCESO, ahora);
         return mapear(cuestionarioDAO.guardar(cuestionario), null);
@@ -224,9 +211,9 @@ public class GestorCuestionario {
 
     // ---------------------------------------------------------------------------------------
 
-    /** Paso 8: calcula los puntajes (observación 3) y pasa a COMPLETO. */
-    private static void finalizar(Cuestionario cuestionario, LocalDateTime ahora) {
-        cuestionario.calcularResultados();
+    /** Paso 8: calcula los puntajes con la estrategia configurada (observación 3) y pasa a COMPLETO. */
+    private void finalizar(Cuestionario cuestionario, LocalDateTime ahora) {
+        estrategiaPuntaje.calcular(cuestionario);
         cuestionario.setFechaFin(ahora);
         cuestionario.cambiarEstado(EstadoCuestionario.COMPLETO, ahora);
     }
@@ -238,13 +225,9 @@ public class GestorCuestionario {
 
     /** Flujos 1.A y 1.B: aplica el plazo vencido y devuelve el aviso, o null si sigue abierto. */
     private static String verificarPlazos(Cuestionario cuestionario, LocalDateTime ahora) {
-        if (cuestionario.vencioTiempoActivo(ahora)) {
-            cuestionario.cambiarEstado(EstadoCuestionario.SIN_CONTESTAR, ahora);
-            return "El cuestionario superó el tiempo máximo permitido en estado activo y quedó Sin Contestar.";
-        }
-        if (cuestionario.vencioTiempoResolucion(ahora)) {
-            cuestionario.cambiarEstado(EstadoCuestionario.INCOMPLETO, ahora);
-            return "Superó el tiempo máximo para completar el cuestionario. El cuestionario quedó Incompleto.";
+        Optional<EstadoCuestionario> vencido = cuestionario.aplicarVencimiento(ahora);
+        if (vencido.isPresent()) {
+            return AVISOS_VENCIMIENTO.get(vencido.get());
         }
         if (cuestionario.estaAbierto() || cuestionario.getEstado() == EstadoCuestionario.COMPLETO) {
             return null;
@@ -260,24 +243,6 @@ public class GestorCuestionario {
         if (!cuestionario.estaAbierto()) {
             throw new ReglaNegocioException("El cuestionario ya fue completado.");
         }
-    }
-
-    private static PreguntaCuestionario crearPregunta(BloqueCuestionario bloque, ModeloPregunta modelo, int orden) {
-        PreguntaCuestionario pregunta = new PreguntaCuestionario();
-        pregunta.setBloqueCuestionario(bloque);
-        pregunta.setModeloPregunta(modelo);
-        pregunta.setOrden(orden);
-        pregunta.setEnunciadoSnapshot(modelo.getEnunciadoSnapshot());
-        for (ModeloOpcion modeloOpcion : modelo.getOpciones()) {
-            OpcionCuestionario opcion = new OpcionCuestionario();
-            opcion.setPreguntaCuestionario(pregunta);
-            opcion.setModeloOpcion(modeloOpcion);
-            opcion.setOrden(modeloOpcion.getOrdenSnapshot());
-            opcion.setDescripcionSnapshot(modeloOpcion.getDescripcionSnapshot());
-            opcion.setPonderacionSnapshot(modeloOpcion.getPonderacionSnapshot());
-            pregunta.getOpciones().add(opcion);
-        }
-        return pregunta;
     }
 
     private CuestionarioDTO mapear(Cuestionario cuestionario, String mensaje) {

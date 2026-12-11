@@ -128,7 +128,7 @@ public class GestorReportes {
         List<LineaOrdenMeritoDTO> ordenadosSinPosicion = evaluacion.getCuestionarios().stream()
                 .map(cuestionario -> aLineaSinPosicion(
                         cuestionario,
-                        estadoEfectivo(cuestionario, ahora),
+                        cuestionario.estadoEfectivo(ahora),
                         competenciasModelo,
                         puntajesPorCuestionario.getOrDefault(cuestionario.getId(), Map.of())))
                 .sorted(ORDEN_MERITO)
@@ -161,20 +161,6 @@ public class GestorReportes {
                 cumplenMinimos,
                 noCumplenMinimos,
                 candidatos);
-    }
-
-    /**
-     * Estado con el que se informa el cuestionario: aplica los plazos vencidos (CU 26, flujos 1.A y 1.B)
-     * con la misma regla que {@link GestorCuestionario}, sin persistir el cambio.
-     */
-    private static EstadoCuestionario estadoEfectivo(Cuestionario cuestionario, LocalDateTime ahora) {
-        if (cuestionario.vencioTiempoActivo(ahora)) {
-            return EstadoCuestionario.SIN_CONTESTAR;
-        }
-        if (cuestionario.vencioTiempoResolucion(ahora)) {
-            return EstadoCuestionario.INCOMPLETO;
-        }
-        return cuestionario.getEstado();
     }
 
     private static LineaOrdenMeritoDTO aLineaSinPosicion(

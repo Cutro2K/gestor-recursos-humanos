@@ -159,6 +159,19 @@ cd api
 ./mvnw test
 ```
 
+### Patrones de diseño (Requisito 7)
+
+Además del patrón DAO (`dao/` con interfaces e implementaciones en `dao/impl/`), el backend aplica estos patrones. El diagrama de clases está en `diagramas/02 - Diagramas de Clases/vista_7_patrones_diseno.puml` (y `.png`).
+
+| Patrón | Tipo | Dónde | Qué resuelve |
+| :--- | :--- | :--- | :--- |
+| **State** | Comportamiento | `model/enums/EstadoCuestionario` (estados) y `model/entity/Cuestionario` (contexto) | Cada estado del cuestionario decide si está abierto, a qué estados puede pasar y a cuál pasa cuando vence su plazo (CU 26, flujos 1.A y 1.B). `Cuestionario.cambiarEstado` rechaza transiciones inválidas y la regla de los plazos vive en un único lugar. |
+| **Strategy** | Comportamiento | `service/puntaje/EstrategiaPuntaje` y `PuntajePromedio` | `GestorCuestionario` delega el cálculo de puntajes del cuestionario completado (CU 26, observación 3) en la estrategia inyectada, sin conocer la fórmula. |
+| **Builder** | Creacional | `service/cuestionario/CuestionarioBuilder` | Arma paso a paso los bloques del cuestionario al aceptar las instrucciones: modelo congelado, preguntas por factor, preguntas por bloque y generador aleatorio. |
+| **Adapter** | Estructural | `service/planilla/ExportadorPlanilla` (interfaz objetivo) y `PlanillaXlsAdapter` | `GestorEvaluacion` arma una `Planilla` sin formato con las claves de ingreso (CU 25) y el adaptador la traduce a Apache POI para generar el `.xls`. |
+
+`dao/DirectorioConsultores` + `dao/impl/DirectorioConsultoresLdap` sigue la misma idea de Adapter: el login (CU 01) valida contraseñas con una interfaz propia y la implementación la adapta a Spring LDAP.
+
 ---
 
 ## 3. Configuración y Ejecución del Frontend (`/frontend`)

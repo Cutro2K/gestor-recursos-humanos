@@ -13,6 +13,9 @@ import javax.naming.Name;
  * Valida las contraseñas de los consultores contra un servidor LDAP.
  * Busca la entrada cuyo uid es el username y luego hace un bind con su DN y la contraseña:
  * la comparación la hace el servidor, la API nunca lee la contraseña guardada.
+ *
+ * <p>Actúa como adaptador (patrón Adapter) de Spring LDAP ({@link LdapTemplate}) a la interfaz
+ * {@link DirectorioConsultores} que usa el login.
  */
 @Repository
 public class DirectorioConsultoresLdap implements DirectorioConsultores {

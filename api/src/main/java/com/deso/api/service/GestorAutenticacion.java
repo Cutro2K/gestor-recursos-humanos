@@ -13,7 +13,6 @@ import com.deso.api.model.entity.Candidato;
 import com.deso.api.model.entity.Consultor;
 import com.deso.api.model.entity.Cuestionario;
 import com.deso.api.model.entity.Sesion;
-import com.deso.api.model.enums.EstadoCuestionario;
 import com.deso.api.security.EmisorTokens;
 import com.deso.api.security.PropiedadesAuth;
 
@@ -120,8 +119,7 @@ public class GestorAutenticacion {
         Cuestionario cuestionario = cuestionarioDAO.buscarPorClave(loginCandidatoDTO.getClave().strip())
                 .orElseThrow(() -> new CredencialesInvalidasException(DATOS_CANDIDATO_INVALIDOS));
 
-        boolean estadoValido = cuestionario.getEstado() == EstadoCuestionario.ACTIVO
-                || cuestionario.getEstado() == EstadoCuestionario.EN_PROCESO;
+        boolean estadoValido = cuestionario.estaAbierto();
         Candidato candidato = cuestionario.getCandidato();
         if (!estadoValido || candidato == null || Boolean.TRUE.equals(candidato.getEliminado())) {
             throw new CredencialesInvalidasException(DATOS_CANDIDATO_INVALIDOS);
@@ -213,8 +211,7 @@ public class GestorAutenticacion {
             return Boolean.TRUE.equals(sesion.getConsultor().getActivo());
         }
         Cuestionario cuestionario = sesion.getCuestionario();
-        boolean abierto = cuestionario.getEstado() == EstadoCuestionario.ACTIVO
-                || cuestionario.getEstado() == EstadoCuestionario.EN_PROCESO;
+        boolean abierto = cuestionario.estaAbierto();
         Candidato candidato = cuestionario.getCandidato();
         return abierto && candidato != null && !Boolean.TRUE.equals(candidato.getEliminado());
     }
