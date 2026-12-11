@@ -189,7 +189,7 @@ Además del patrón DAO (`dao/` con interfaces e implementaciones en `dao/impl/`
    ```
 
    Además de Next.js, React y Tailwind CSS, el frontend usa `react-ui-lib`
-   (componentes de interfaz, instalada desde `react-ui-lib-0.1.2.tgz`) y
+   (componentes de interfaz, instalada desde `react-ui-lib-0.1.3.tgz`) y
    [`motion`](https://motion.dev) (animaciones; es la continuación de framer-motion
    y se importa desde `motion/react`). `react-ui-lib` también depende de `motion`:
    mantené ambas en la misma versión para que npm instale una sola copia.
@@ -281,7 +281,7 @@ validación real de credenciales la hace el backend.
 
 ### Componentes de interfaz (ReactUILib)
 
-El frontend instala `react-ui-lib` desde `frontend/react-ui-lib-0.1.2.tgz`;
+El frontend instala `react-ui-lib` desde `frontend/react-ui-lib-0.1.3.tgz`;
 `npm install` dentro de `frontend/` también instala sus dependencias. El archivo
 `.tgz` debe acompañar al proyecto para que la instalación funcione en otras máquinas.
 
