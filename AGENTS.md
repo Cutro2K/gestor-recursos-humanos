@@ -3,7 +3,7 @@
 ## Project Structure & Module Organization
 
 - `api/`: Java 25 / Spring Boot REST backend. Application code lives in `src/main/java/com/deso/api/`, configuration in `src/main/resources/`, and tests in `src/test/java/com/deso/api/`.
-- `frontend/`: Next.js App Router with React, TypeScript, Tailwind CSS, `react-ui-lib` (installed from `react-ui-lib-0.1.3.tgz`), and `motion` for animations (import from `motion/react`). Routes, layouts, global styles, and favicon live in `src/app/`; system routes live in the `(sistema)` route group, `/login` sits outside it, and `src/proxy.ts` redirects to `/login` without a session. `@/*` resolves to `src/*`.
+- `frontend/`: Next.js App Router with React, TypeScript, Tailwind CSS, `react-ui-lib` (installed from `react-ui-lib-0.1.4.tgz`), and `motion` for animations (import from `motion/react`). Routes, layouts, global styles, and favicon live in `src/app/`; system routes live in the `(sistema)` route group, `/login` sits outside it, and `src/proxy.ts` redirects to `/login` without a session. `@/*` resolves to `src/*`.
 - `db/`: schema and seed script placeholders, `01-schema.sql` and `02-data.sql`.
 - `diagramas/`: architecture, class, and database diagrams. `scrum/` contains backlog and sprint requirements; `git-conventions/` contains workflow guides.
 

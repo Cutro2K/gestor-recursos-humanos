@@ -26,7 +26,7 @@
 
 .muted {
   color: var(--ui-muted);
-  font-size: 0.875rem;
+  font-size: var(--texto-sm);
   line-height: 1.6;
 }
 
@@ -68,7 +68,7 @@
   margin: 0;
   list-style: none;
   color: var(--ui-muted);
-  font-size: 0.8rem;
+  font-size: var(--texto-sm);
 }
 
 .steps li {
@@ -84,6 +84,9 @@
   height: 25px;
   border: 1px solid var(--ui-border);
   border-radius: 50%;
+  /* Centra la cifra y no la caja de línea de la fuente (ver .pasoNumero en evaluaciones). */
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
 }
 
 .steps [aria-current="step"] {
@@ -109,7 +112,7 @@
 .summaryNumber {
   display: block;
   color: var(--action-color);
-  font-size: 1.7rem;
+  font-size: var(--texto-cifra);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -118,6 +121,12 @@
 .theme [data-action="ACTUALIZAR"] { --action-color: var(--candidate-update); }
 .theme [data-action="ELIMINAR"] { --action-color: var(--candidate-delete); }
 .theme [data-action="RECHAZAR"] { --action-color: var(--candidate-reject); }
+
+/* Filas de la previsualización: Tabla no admite data-action en la fila, así que va por clase. */
+.filaCrear { --action-color: var(--candidate-create); }
+.filaActualizar { --action-color: var(--candidate-update); }
+.filaEliminar { --action-color: var(--candidate-delete); }
+.filaRechazar { --action-color: var(--candidate-reject); }
 
 .badge {
   display: inline-flex;
@@ -129,7 +138,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--action-color) 9%, var(--ui-surface));
   color: var(--action-color);
-  font-size: 0.75rem;
+  font-size: var(--texto-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -142,21 +151,6 @@
   background: currentColor;
 }
 
-.tableScroll {
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--ui-border);
-  border-radius: 12px;
-  transition: opacity 150ms ease;
-}
-
-/* Mientras llega una búsqueda nueva, la tabla anterior queda atenuada en vez de saltar a un spinner. */
-.tableScroll[data-cargando="true"] {
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.tableScroll:focus-visible,
 .details summary:focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: 3px;
@@ -172,40 +166,12 @@
   white-space: nowrap;
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-  text-align: left;
-}
-
-.table th {
-  padding: 13px 16px;
-  background: color-mix(in srgb, var(--ui-muted) 5%, var(--ui-surface));
-  color: var(--ui-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.table td {
-  padding: 14px 16px;
-  border-top: 1px solid var(--ui-border);
-  vertical-align: top;
-}
-
 .previewRow {
   background: color-mix(in srgb, var(--action-color) 5%, var(--ui-surface));
 }
 
 .previewRow > td:first-child {
   border-left: 3px solid var(--action-color);
-}
-
-.candidateName {
-  display: block;
-  min-width: 130px;
-  font-weight: 600;
 }
 
 .email {
@@ -238,7 +204,7 @@
 
 .details dt {
   color: var(--ui-muted);
-  font-size: 0.75rem;
+  font-size: var(--texto-xs);
 }
 
 .details dd {
@@ -259,12 +225,12 @@
   gap: 8px 20px;
   padding-top: 10px;
   list-style: none;
-  font-size: 0.85rem;
+  font-size: var(--texto-sm);
 }
 
 .fileName {
   overflow-wrap: anywhere;
-  font-size: 0.9rem;
+  font-size: var(--texto-sm);
   font-weight: 600;
 }
 
@@ -277,21 +243,12 @@
   color: var(--ui-muted);
 }
 
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 56px 20px;
-  text-align: center;
-}
-
 .footerNote {
   flex: 1;
   align-self: center;
   min-width: 180px;
   color: var(--ui-muted);
-  font-size: 0.8rem;
+  font-size: var(--texto-sm);
 }
 
 @media (max-width: 760px) {
@@ -299,6 +256,5 @@
 }
 
 @media (max-width: 440px) {
-  .table td, .table th { padding: 12px; }
   .dropzone { padding: 24px 12px; }
 }

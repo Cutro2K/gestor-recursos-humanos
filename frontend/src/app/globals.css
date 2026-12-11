@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/*
+ * Escala tipográfica común de las secciones (los módulos CSS usan estas variables). Coincide con
+ * Tailwind y con ReactUILib: etiquetas y mensajes de campo de la librería miden 0.875rem.
+ * - xs: insignias, chips, encabezados de tabla, contadores y rótulos chicos.
+ * - sm: texto secundario, ayudas, etiquetas, errores de campo y celdas de tabla.
+ * - md: títulos de tarjeta o sección y valores destacados.
+ * - cifra: números grandes de los resúmenes.
+ */
+:root {
+  --texto-xs: 0.75rem;
+  --texto-sm: 0.875rem;
+  --texto-md: 1rem;
+  --texto-cifra: 1.75rem;
+}
+
 body {
   font-family: var(--font-sans), Arial, sans-serif;
 }

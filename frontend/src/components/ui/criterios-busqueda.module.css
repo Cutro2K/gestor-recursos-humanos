@@ -8,7 +8,7 @@
 .titulo {
   margin: 0;
   color: var(--ui-text);
-  font-size: 0.9375rem;
+  font-size: var(--texto-md);
   font-weight: 600;
 }
 
@@ -69,7 +69,7 @@
   border-radius: 9999px;
   background: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-surface));
   color: var(--ui-text);
-  font-size: 0.8125rem;
+  font-size: var(--texto-xs);
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease;
@@ -110,7 +110,7 @@
 .apagado,
 .cantidad {
   color: var(--ui-muted);
-  font-size: 0.8125rem;
+  font-size: var(--texto-sm);
 }
 
 .cantidad {

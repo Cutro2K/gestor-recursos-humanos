@@ -2,8 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import {
+  Button,
+  Select,
+  Spinner,
+  Stack,
+  Surface,
+  TextArea,
+  TextField,
+  useToast,
+} from "react-ui-lib";
 import { ApiError } from "@/service/api";
+import { Tabla } from "@/components/ui/tabla/tabla";
 import { obtenerCompetencia } from "@/service/competencias";
 import { obtenerFactorPorId } from "@/service/factores";
 import {
@@ -19,9 +29,6 @@ import {
   sumarPonderaciones,
   validarPregunta,
 } from "./pregunta-validation";
-
-const controlClass =
-  "rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm";
 
 /** CU 22: modificar pregunta. La competencia y el factor se muestran de solo lectura. */
 export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
@@ -180,7 +187,7 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
 
   if (errorCarga) {
     return (
-      <Surface className="p-6">
+      <Surface bordered className="p-6">
         <Stack gap="md">
           <p className="text-sm">{errorCarga}</p>
           <div>
@@ -194,7 +201,7 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
   }
 
   return (
-    <Surface className="p-6">
+    <Surface bordered className="p-6">
       <form onSubmit={handleSubmit}>
         <Stack gap="md">
           {errores.length > 0 && (
@@ -211,33 +218,23 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
           )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="competencia" className="text-sm font-medium">
-                Competencia (solo lectura)
-              </label>
-              <input
-                id="competencia"
-                type="text"
-                value={competenciaNombre}
-                readOnly
-                disabled
-                className={`${controlClass} disabled:opacity-50`}
-              />
-            </div>
+            <TextField
+              label="Competencia (solo lectura)"
+              name="competencia"
+              value={competenciaNombre}
+              onChange={() => undefined}
+              readOnly
+              disabled
+            />
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="factor" className="text-sm font-medium">
-                Factor (solo lectura)
-              </label>
-              <input
-                id="factor"
-                type="text"
-                value={factorNombre}
-                readOnly
-                disabled
-                className={`${controlClass} disabled:opacity-50`}
-              />
-            </div>
+            <TextField
+              label="Factor (solo lectura)"
+              name="factor"
+              value={factorNombre}
+              onChange={() => undefined}
+              readOnly
+              disabled
+            />
           </div>
 
           <TextField
@@ -256,55 +253,37 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
             onChange={setEnunciado}
           />
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="descripcion" className="text-sm font-medium">
-              Descripción
-            </label>
-            <textarea
-              id="descripcion"
-              rows={3}
-              maxLength={200}
-              value={descripcion}
-              onChange={(e) => setDescripcion(e.target.value)}
-              placeholder="Descripción opcional para uso interno del consultor..."
-              className={controlClass}
-            />
-          </div>
+          <TextArea
+            label="Descripción"
+            name="descripcion"
+            rows={3}
+            maxLength={200}
+            showCount
+            value={descripcion}
+            onChange={setDescripcion}
+            placeholder="Descripción opcional para uso interno del consultor..."
+          />
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="estado" className="text-sm font-medium">
-              Estado *
-            </label>
-            <select
-              id="estado"
-              value={activa ? "true" : "false"}
-              onChange={(e) => setActiva(e.target.value === "true")}
-              className={controlClass}
-            >
-              <option value="true">Activa</option>
-              <option value="false">Inactiva</option>
-            </select>
-          </div>
+          <Select
+            label="Estado *"
+            name="estado"
+            value={activa ? "true" : "false"}
+            onChange={(valor) => setActiva(valor === "true")}
+            options={[
+              { value: "true", label: "Activa" },
+              { value: "false", label: "Inactiva" },
+            ]}
+          />
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="opcion-respuesta" className="text-sm font-medium">
-              Opción de Respuesta *
-            </label>
-            <select
-              id="opcion-respuesta"
-              required
-              value={opcionRespuestaId}
-              onChange={(e) => handleCambiarOpcion(Number(e.target.value))}
-              className={controlClass}
-            >
-              <option value={0}>Seleccioná una plantilla de respuestas...</option>
-              {opcionesDisponibles.map((op) => (
-                <option key={op.id} value={op.id}>
-                  {op.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label="Opción de respuesta *"
+            name="opcionRespuesta"
+            required
+            value={opcionRespuestaId ? String(opcionRespuestaId) : ""}
+            onChange={(valor) => handleCambiarOpcion(Number(valor))}
+            placeholder="Seleccioná una plantilla de respuestas..."
+            options={opcionesDisponibles.map((op) => ({ value: String(op.id), label: op.nombre }))}
+          />
 
           {itemsOpcion.length > 0 && (
             <div className="rounded-md border border-[var(--ui-border)] p-4">
@@ -312,37 +291,35 @@ export function EditarPreguntaForm({ preguntaId }: { preguntaId: number }) {
               <p className="mb-3 text-xs opacity-75">
                 Los puntajes deben ser mayores o iguales a 0 y sumar exactamente 10.
               </p>
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--ui-border)]">
-                    <th className="px-2 py-2 font-medium">Orden</th>
-                    <th className="px-2 py-2 font-medium">Opción</th>
-                    <th className="px-2 py-2 font-medium">Puntaje (≥ 0)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {itemsOpcion.map((item) => (
-                    <tr key={item.id} className="border-b border-[var(--ui-border)] last:border-b-0">
-                      <td className="px-2 py-2">{item.orden}</td>
-                      <td className="px-2 py-2">{item.descripcion}</td>
-                      <td className="px-2 py-2">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="10"
-                          required
-                          value={ponderaciones[item.id] ?? "0"}
-                          onChange={(e) =>
-                            setPonderaciones((prev) => ({ ...prev, [item.id]: e.target.value }))
-                          }
-                          className="w-28 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 py-1 text-sm"
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <Tabla
+                filas={itemsOpcion}
+                claveFila={(item) => item.id}
+                etiqueta="Ponderación por ítem"
+                columnas={[
+                  { id: "orden", encabezado: "Orden", tipo: "numero", alinear: "inicio", celda: (item) => item.orden },
+                  { id: "opcion", encabezado: "Opción", tipo: "principal", celda: (item) => item.descripcion },
+                  {
+                    id: "puntaje",
+                    encabezado: "Puntaje (≥ 0)",
+                    tipo: "control",
+                    alinear: "inicio",
+                    celda: (item) => (
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                  max="10"
+                        required
+                        value={ponderaciones[item.id] ?? "0"}
+                        onChange={(e) =>
+                          setPonderaciones((prev) => ({ ...prev, [item.id]: e.target.value }))
+                        }
+                        className="w-28 rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 py-1 text-sm"
+                      />
+                    ),
+                  },
+                ]}
+              />
               <div className="mt-3 flex items-center justify-between text-xs">
                 <span className="opacity-75">Total de puntajes</span>
                 <span

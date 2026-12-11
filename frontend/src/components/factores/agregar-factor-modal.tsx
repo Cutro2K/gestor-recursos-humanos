@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
-import { Button, Modal, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import { Button, Modal, Select, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { crearFactor, listarCompetenciasDisponibles } from "@/service/factores";
 import type { CompetenciaResumen } from "@/service/factores";
 import styles from "./factores.module.css";
@@ -209,40 +209,21 @@ export function AgregarFactorModal({ onCreado }: { onCreado?: () => void }) {
       ) : (
         <form id="form-alta-factor" onSubmit={handleSubmit} noValidate>
           <Stack gap="md">
-            <div className={styles.fieldGroup}>
-              <label htmlFor="alta-competencia" className={styles.selectLabel}>
-                Competencia *
-              </label>
-              <select
-                id="alta-competencia"
-                name="competenciaId"
-                className={styles.selectControl}
-                value={formulario.competenciaId}
-                disabled={guardando || cargandoCompetencias}
-                aria-invalid={Boolean(errores.competenciaId)}
-                onChange={(e) => {
-                  const competenciaId = e.target.value;
-                  setFormulario((f) => ({ ...f, competenciaId }));
-                  if (errores.competenciaId) {
-                    setErrores((err) => ({ ...err, competenciaId: undefined }));
-                  }
-                }}
-              >
-                <option value="">
-                  {cargandoCompetencias ? "Cargando competencias…" : "Seleccionar competencia…"}
-                </option>
-                {competencias.map((comp) => (
-                  <option key={comp.id} value={String(comp.id)}>
-                    {comp.nombre}
-                  </option>
-                ))}
-              </select>
-              {errores.competenciaId && (
-                <span className={styles.fieldError} role="alert">
-                  {errores.competenciaId}
-                </span>
-              )}
-            </div>
+            <Select
+              label="Competencia *"
+              name="competenciaId"
+              value={formulario.competenciaId}
+              disabled={guardando || cargandoCompetencias}
+              error={errores.competenciaId}
+              onChange={(competenciaId) => {
+                setFormulario((f) => ({ ...f, competenciaId }));
+                if (errores.competenciaId) {
+                  setErrores((err) => ({ ...err, competenciaId: undefined }));
+                }
+              }}
+              placeholder={cargandoCompetencias ? "Cargando competencias…" : "Seleccionar competencia…"}
+              options={competencias.map((comp) => ({ value: String(comp.id), label: comp.nombre }))}
+            />
 
             <TextField
               uppercase={true}

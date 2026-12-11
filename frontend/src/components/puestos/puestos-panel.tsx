@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Spinner, Stack, Surface, TextField } from "react-ui-lib";
+import { Button, Stack, Surface, TextField } from "react-ui-lib";
 import { CriteriosBusqueda } from "@/components/ui/criterios-busqueda";
 import type { CriterioAplicado } from "@/components/ui/criterios-busqueda";
-import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/components/ui/page-header";
+import { Tabla, TablaCargando, TablaVacia } from "@/components/ui/tabla/tabla";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { listarPuestosCatalogo } from "@/service/puestos";
 import type { FiltrosPuestos, Puesto } from "@/service/puestos";
@@ -157,66 +157,62 @@ export function PuestosPanel() {
         resumen={cargando ? "Buscando…" : `${puestos.length} ${puestos.length === 1 ? "resultado" : "resultados"}`}
       />
 
-      {cargando && puestos.length === 0 ? (
-        <Surface bordered style={{ minHeight: "220px", display: "grid", placeItems: "center" }}>
-          <Stack align="center" gap="sm">
-            <Spinner size="lg" />
-            <p className={styles.muted}>Cargando puestos…</p>
-          </Stack>
-        </Surface>
-      ) : puestos.length === 0 ? (
-        <Surface bordered layout={false} className={styles.emptyState}>
-          <div className={styles.emptyIcon}>
-            <Icon name="briefcase" width="28" height="28" />
-          </div>
-          <h3 style={{ fontSize: "1.1rem", fontWeight: 600 }}>No se encontraron puestos</h3>
-          <p className={styles.muted} style={{ maxWidth: "400px" }}>
-            {hayFiltrosAplicados
-              ? "No se encontraron resultados para los criterios ingresados."
-              : "Todavía no se dieron de alta puestos en el sistema."}
-          </p>
-          {hayFiltrosAplicados ? (
-            <Button variant="secondary" onClick={limpiar}>
-              Limpiar filtros
-            </Button>
-          ) : (
-            <Button onClick={irAlAlta}>Nuevo puesto</Button>
-          )}
-        </Surface>
-      ) : (
-        <div className={styles.tableScroll} data-cargando={cargando} aria-busy={cargando}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th style={{ width: "130px" }}>Código</th>
-                <th>Nombre del puesto</th>
-                <th>Empresa</th>
-                <th>Competencias requeridas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {puestos.map((puesto) => (
-                <tr key={puesto.id}>
-                  <td>
-                    <span className={styles.codeBadge}>{puesto.codigo}</span>
-                  </td>
-                  <td className={styles.nombre}>{puesto.nombre}</td>
-                  <td>{puesto.empresa}</td>
-                  <td>
-                    <div className={styles.competenciasLista}>
-                      {puesto.competencias.map((comp) => (
-                        <span key={comp.competenciaId} className={styles.chip}>
-                          {comp.nombre} · {formatearPonderacion(comp.ponderacionMinima)}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Surface bordered padding="none" layout={false}>
+        {cargando && puestos.length === 0 ? (
+          <TablaCargando texto="Cargando puestos…" />
+        ) : puestos.length === 0 ? (
+          <TablaVacia
+            icono="briefcase"
+            titulo="No se encontraron puestos"
+            descripcion={
+              hayFiltrosAplicados
+                ? "No se encontraron resultados para los criterios ingresados."
+                : "Todavía no se dieron de alta puestos en el sistema."
+            }
+          >
+            {hayFiltrosAplicados ? (
+              <Button variant="secondary" onClick={limpiar}>
+                Limpiar filtros
+              </Button>
+            ) : (
+              <Button onClick={irAlAlta}>Nuevo puesto</Button>
+            )}
+          </TablaVacia>
+        ) : (
+          <Tabla
+            className="m-4"
+            etiqueta="Listado de puestos"
+            descripcion="Puestos registrados con sus competencias requeridas."
+            filas={puestos}
+            claveFila={(puesto) => puesto.id}
+            cargando={cargando}
+            columnas={[
+              { id: "codigo", encabezado: "Código", tipo: "codigo", celda: (puesto) => puesto.codigo },
+              {
+                id: "nombre",
+                encabezado: "Nombre del puesto",
+                tipo: "principal",
+                celda: (puesto) => puesto.nombre,
+              },
+              { id: "empresa", encabezado: "Empresa", celda: (puesto) => puesto.empresa },
+              {
+                id: "competencias",
+                encabezado: "Competencias requeridas",
+                tipo: "largo",
+                celda: (puesto) => (
+                  <div className={styles.competenciasLista}>
+                    {puesto.competencias.map((comp) => (
+                      <span key={comp.competenciaId} className={styles.chip}>
+                        {comp.nombre} · {formatearPonderacion(comp.ponderacionMinima)}
+                      </span>
+                    ))}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        )}
+      </Surface>
     </Stack>
   );
 }

@@ -174,7 +174,6 @@ export function ImportarCandidatosModal({ onImportado }: { onImportado: () => vo
       size="lg"
       initialFocusId={seleccionId}
       closeOnEscape={!importando}
-      closeOnOutsideClick={false}
       showCloseButton={!importando}
       actions={hasRetryError ? (
         <Button variant="secondary" onClick={() => cambiarApertura(false)}>Cancelar</Button>

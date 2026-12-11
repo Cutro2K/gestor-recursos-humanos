@@ -32,7 +32,7 @@
 .summaryLabel {
   display: block;
   color: var(--ui-muted);
-  font-size: 0.8rem;
+  font-size: var(--texto-xs);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -41,7 +41,7 @@
 
 .summaryNumber {
   display: block;
-  font-size: 1.75rem;
+  font-size: var(--texto-cifra);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -54,72 +54,19 @@
   color: var(--comp-actitudinal);
 }
 
-.tableScroll {
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--ui-border);
-  border-radius: 12px;
-  background: var(--ui-surface);
-  transition: opacity 150ms ease;
+.sinDescripcion {
+  font-style: italic;
+  opacity: 0.5;
 }
 
-/* Mientras llega una búsqueda nueva, la tabla anterior queda atenuada en vez de saltar a un spinner. */
-.tableScroll[data-cargando="true"] {
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-  text-align: left;
-}
-
-.table th {
-  padding: 14px 18px;
-  background: color-mix(in srgb, var(--ui-muted) 5%, var(--ui-surface));
-  color: var(--ui-muted);
-  font-size: 0.75rem;
+.enlaceFactores {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ui-accent);
+  font-size: var(--texto-sm);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-
-.table td {
-  padding: 14px 18px;
-  border-top: 1px solid var(--ui-border);
-  vertical-align: middle;
-}
-
-.table tr:hover td {
-  background: color-mix(in srgb, var(--ui-accent) 3%, var(--ui-surface));
-}
-
-.codeBadge {
-  display: inline-block;
-  padding: 3px 8px;
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ui-muted) 8%, var(--ui-surface));
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.competenciaNombre {
-  font-weight: 600;
-  color: var(--ui-text);
-}
-
-.competenciaDesc {
-  color: var(--ui-muted);
-  font-size: 0.85rem;
-  max-width: 450px;
-  line-height: 1.5;
+  text-decoration: none;
 }
 
 .badge {
@@ -128,7 +75,7 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: var(--texto-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -153,73 +100,10 @@
   border: 1px solid var(--comp-actitudinal-border);
 }
 
-.emptyState {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
-  text-align: center;
-  gap: 12px;
-}
-
-.emptyIcon {
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-surface));
-  color: var(--ui-accent);
-}
-
 .formGrid {
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-
-.textareaField {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.textareaLabel {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--ui-text);
-}
-
-.textarea {
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  background: var(--ui-surface);
-  color: var(--ui-text);
-  font-family: inherit;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  resize: vertical;
-  min-height: 90px;
-}
-
-.textarea:focus {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: -1px;
-}
-
-.charCount {
-  font-size: 0.75rem;
-  color: var(--ui-muted);
-  text-align: right;
-}
-
-.fieldError {
-  color: var(--ui-danger);
-  font-size: 0.75rem;
-  margin-top: 4px;
 }
 
 .modalFooter {
