@@ -114,7 +114,7 @@ VALUES
     (2, 5, 'Excelente');
 
 -- =============================================================================
--- 9. PREGUNTA (Banco de preguntas base)
+-- 9. PREGUNTA (Banco de preguntas: 4 base y 28 adicionales)
 -- =============================================================================
 INSERT INTO pregunta (factor_id, opcion_respuesta_id, nombre, enunciado, descripcion, activa, eliminada)
 VALUES
@@ -122,6 +122,39 @@ VALUES
     (1, 1, 'Línea Base Alcance', '¿Cuándo se define un alcance, debe definirse una línea base de los requerimientos?', 'Evalúa gestión de línea base.', TRUE, FALSE),
     (2, 2, 'Valor Ganado', '¿La metodología de Valor Ganado permite predecir cuánto dinero se gastará en un proyecto?', 'Evalúa control de costos y cronograma.', TRUE, FALSE),
     (3, 2, 'Identificación Profesional', '¿Con cuál de los siguientes niveles calificás tu cumplimiento íntegro de las tareas asignadas?', 'Evalúa credibilidad actitudinal.', TRUE, FALSE);
+
+-- Preguntas adicionales (ids 5 a 32): alcanzan para probar la paginación del CU 20 (10 por
+-- página) y el filtro por estado (4 inactivas). Las ponderaciones suman 10 (CU 21).
+INSERT INTO pregunta (factor_id, opcion_respuesta_id, nombre, enunciado, descripcion, activa, eliminada)
+VALUES
+    (1, 1, 'Enunciado del alcance', '¿El enunciado del alcance del proyecto describe los entregables y los criterios de aceptación?', 'Evalúa el contenido del enunciado del alcance.', TRUE, FALSE),
+    (1, 1, 'Regla del 100%', '¿La regla del 100% indica que la WBS debe incluir todo el trabajo del proyecto y nada más?', 'Evalúa la regla del 100% de la WBS.', TRUE, FALSE),
+    (1, 1, 'Paquetes de trabajo', '¿Los paquetes de trabajo son el nivel más alto de la WBS?', 'Evalúa la estructura jerárquica de la WBS.', TRUE, FALSE),
+    (1, 1, 'Diccionario de la WBS', '¿El diccionario de la WBS detalla la descripción y los responsables de cada componente?', 'Evalúa el uso del diccionario de la WBS.', TRUE, FALSE),
+    (1, 1, 'Validación del alcance', '¿La validación del alcance consiste en la aceptación formal de los entregables por parte del cliente?', 'Evalúa el proceso de validación del alcance.', TRUE, FALSE),
+    (1, 1, 'Corrupción del alcance', '¿Agregar funcionalidades sin control de cambios es una buena práctica para satisfacer al cliente?', 'Evalúa el control de cambios en el alcance.', TRUE, FALSE),
+    (1, 2, 'Matriz de trazabilidad', '¿Cómo valora el uso de una matriz de trazabilidad para vincular cada requisito con sus entregables?', 'Evalúa la trazabilidad de requerimientos.', FALSE, FALSE),
+    (2, 1, 'Camino crítico', '¿El camino crítico es la secuencia de actividades que determina la duración mínima del proyecto?', 'Evalúa el concepto de camino crítico.', TRUE, FALSE),
+    (2, 1, 'Holgura total', '¿Las actividades del camino crítico tienen normalmente una holgura total de cero?', 'Evalúa el cálculo de holguras.', TRUE, FALSE),
+    (2, 1, 'Compresión por intensificación', '¿La intensificación (crashing) reduce la duración agregando recursos a actividades críticas?', 'Evalúa técnicas de compresión del cronograma.', TRUE, FALSE),
+    (2, 1, 'Ejecución rápida', '¿La ejecución rápida (fast tracking) consiste en eliminar actividades del cronograma?', 'Evalúa técnicas de compresión del cronograma.', TRUE, FALSE),
+    (2, 1, 'Índice SPI', '¿Un SPI menor a 1 indica que el proyecto avanza más lento de lo planificado?', 'Evalúa la interpretación del índice de desempeño del cronograma.', TRUE, FALSE),
+    (2, 2, 'Estimación por tres valores', '¿Cómo valora el uso de estimaciones optimista, más probable y pesimista (PERT) para actividades inciertas?', 'Evalúa técnicas de estimación de duraciones.', TRUE, FALSE),
+    (2, 2, 'Diagrama de red', '¿Cómo valora construir un diagrama de red con las dependencias antes de fijar las fechas del cronograma?', 'Evalúa la secuenciación de actividades.', FALSE, FALSE),
+    (3, 2, 'Cumplimiento de acuerdos', '¿Con qué frecuencia cumple usted los acuerdos asumidos con su equipo en los plazos pactados?', 'Evalúa el cumplimiento de compromisos.', TRUE, FALSE),
+    (3, 2, 'Comunicación de errores', 'Cuando comete un error que afecta a otros, ¿con qué frecuencia lo comunica usted de inmediato?', 'Evalúa la transparencia ante errores propios.', TRUE, FALSE),
+    (3, 2, 'Coherencia entre dichos y hechos', '¿En qué medida considera usted que sus acciones son coherentes con lo que comunica a su equipo?', 'Evalúa la coherencia personal.', TRUE, FALSE),
+    (3, 1, 'Información confidencial', 'Cuando accede a información confidencial de la organización, usted la comparte solo con quienes están autorizados.', 'Evalúa el manejo de información confidencial.', TRUE, FALSE),
+    (3, 1, 'Promesas sin respaldo', 'Cuando no puede cumplir un plazo, usted promete igualmente la entrega para evitar conflictos.', 'Evalúa la honestidad al asumir compromisos.', TRUE, FALSE),
+    (3, 1, 'Reconocimiento del trabajo ajeno', 'Cuando presenta un resultado logrado en equipo, usted menciona el aporte de sus compañeros.', 'Evalúa la integridad profesional.', TRUE, FALSE),
+    (3, 2, 'Confiabilidad ante el cliente', '¿Con qué frecuencia el cliente puede confiar en que usted entregará lo acordado sin necesidad de seguimiento?', 'Evalúa la confiabilidad frente a terceros.', FALSE, FALSE),
+    (4, 2, 'Apoyo a compañeros', 'Cuando un compañero se atrasa en una tarea del equipo, ¿con qué frecuencia le ofrece usted su ayuda?', 'Evalúa la colaboración con el equipo.', TRUE, FALSE),
+    (4, 2, 'Objetivos del área', '¿En qué medida conoce usted los objetivos de su área y orienta su trabajo hacia ellos?', 'Evalúa la alineación con objetivos colectivos.', TRUE, FALSE),
+    (4, 2, 'Esfuerzo en momentos críticos', 'Ante una entrega crítica del equipo, ¿con qué frecuencia asume usted tareas adicionales para cumplirla?', 'Evalúa el compromiso en situaciones de presión.', TRUE, FALSE),
+    (4, 1, 'Participación en reuniones', 'Cuando el equipo define metas, usted participa activamente con propuestas.', 'Evalúa la participación en la definición de metas.', TRUE, FALSE),
+    (4, 1, 'Prioridad individual', 'Cuando su tarea individual entra en conflicto con una meta del equipo, usted prioriza siempre su tarea.', 'Evalúa la orientación a objetivos colectivos.', TRUE, FALSE),
+    (4, 1, 'Mejora de procesos', 'Cuando detecta una forma de mejorar un proceso del equipo, usted la propone aunque no sea su responsabilidad.', 'Evalúa la proactividad orientada al equipo.', TRUE, FALSE),
+    (4, 2, 'Permanencia ante dificultades', 'Cuando el proyecto atraviesa dificultades, ¿en qué medida mantiene usted su compromiso con los objetivos?', 'Evalúa la constancia del compromiso.', FALSE, FALSE);
 
 -- =============================================================================
 -- 10. PREGUNTA_ITEM_OPCION (Ponderación de cada ítem según la pregunta)
@@ -146,6 +179,127 @@ VALUES
     (4, 5, 6.00),
     (4, 6, 8.50),
     (4, 7, 10.00);
+
+-- Ponderaciones de las preguntas adicionales (5 a 32)
+INSERT INTO pregunta_item_opcion (pregunta_id, item_opcion_id, ponderacion)
+VALUES
+    -- Pregunta 5
+    (5, 1, 10.00),
+    (5, 2, 0.00),
+    -- Pregunta 6
+    (6, 1, 10.00),
+    (6, 2, 0.00),
+    -- Pregunta 7
+    (7, 1, 0.00),
+    (7, 2, 10.00),
+    -- Pregunta 8
+    (8, 1, 10.00),
+    (8, 2, 0.00),
+    -- Pregunta 9
+    (9, 1, 10.00),
+    (9, 2, 0.00),
+    -- Pregunta 10
+    (10, 1, 0.00),
+    (10, 2, 10.00),
+    -- Pregunta 11
+    (11, 3, 0.00),
+    (11, 4, 1.00),
+    (11, 5, 2.00),
+    (11, 6, 3.00),
+    (11, 7, 4.00),
+    -- Pregunta 12
+    (12, 1, 10.00),
+    (12, 2, 0.00),
+    -- Pregunta 13
+    (13, 1, 10.00),
+    (13, 2, 0.00),
+    -- Pregunta 14
+    (14, 1, 10.00),
+    (14, 2, 0.00),
+    -- Pregunta 15
+    (15, 1, 0.00),
+    (15, 2, 10.00),
+    -- Pregunta 16
+    (16, 1, 10.00),
+    (16, 2, 0.00),
+    -- Pregunta 17
+    (17, 3, 0.00),
+    (17, 4, 0.50),
+    (17, 5, 1.50),
+    (17, 6, 3.00),
+    (17, 7, 5.00),
+    -- Pregunta 18
+    (18, 3, 0.00),
+    (18, 4, 1.00),
+    (18, 5, 2.00),
+    (18, 6, 3.00),
+    (18, 7, 4.00),
+    -- Pregunta 19
+    (19, 3, 0.00),
+    (19, 4, 0.50),
+    (19, 5, 1.50),
+    (19, 6, 3.00),
+    (19, 7, 5.00),
+    -- Pregunta 20
+    (20, 3, 0.00),
+    (20, 4, 1.00),
+    (20, 5, 2.00),
+    (20, 6, 3.00),
+    (20, 7, 4.00),
+    -- Pregunta 21
+    (21, 3, 0.00),
+    (21, 4, 0.50),
+    (21, 5, 1.50),
+    (21, 6, 3.00),
+    (21, 7, 5.00),
+    -- Pregunta 22
+    (22, 1, 10.00),
+    (22, 2, 0.00),
+    -- Pregunta 23
+    (23, 1, 0.00),
+    (23, 2, 10.00),
+    -- Pregunta 24
+    (24, 1, 10.00),
+    (24, 2, 0.00),
+    -- Pregunta 25
+    (25, 3, 0.00),
+    (25, 4, 1.00),
+    (25, 5, 2.00),
+    (25, 6, 3.00),
+    (25, 7, 4.00),
+    -- Pregunta 26
+    (26, 3, 0.00),
+    (26, 4, 0.50),
+    (26, 5, 1.50),
+    (26, 6, 3.00),
+    (26, 7, 5.00),
+    -- Pregunta 27
+    (27, 3, 0.00),
+    (27, 4, 1.00),
+    (27, 5, 2.00),
+    (27, 6, 3.00),
+    (27, 7, 4.00),
+    -- Pregunta 28
+    (28, 3, 0.00),
+    (28, 4, 0.50),
+    (28, 5, 1.50),
+    (28, 6, 3.00),
+    (28, 7, 5.00),
+    -- Pregunta 29
+    (29, 1, 10.00),
+    (29, 2, 0.00),
+    -- Pregunta 30
+    (30, 1, 0.00),
+    (30, 2, 10.00),
+    -- Pregunta 31
+    (31, 1, 10.00),
+    (31, 2, 0.00),
+    -- Pregunta 32
+    (32, 3, 0.00),
+    (32, 4, 1.00),
+    (32, 5, 2.00),
+    (32, 6, 3.00),
+    (32, 7, 4.00);
 
 -- =============================================================================
 -- 11. EVALUACION
