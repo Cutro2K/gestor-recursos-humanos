@@ -54,6 +54,13 @@ public class GestorCuestionario {
 
     static final String MENSAJE_COMPLETADO = "El Cuestionario ha sido completado con éxito.";
 
+    /** Aviso de los flujos 1.A y 1.B según el estado al que pasó el cuestionario al vencer. */
+    private static final Map<EstadoCuestionario, String> AVISOS_VENCIMIENTO = Map.of(
+            EstadoCuestionario.SIN_CONTESTAR,
+            "El cuestionario superó el tiempo máximo permitido en estado activo y quedó Sin Contestar.",
+            EstadoCuestionario.INCOMPLETO,
+            "Superó el tiempo máximo para completar el cuestionario. El cuestionario quedó Incompleto.");
+
     private final CuestionarioDAO cuestionarioDAO;
     private final PropiedadesCuestionario propiedadesCuestionario;
     private final Random random;
@@ -238,13 +245,9 @@ public class GestorCuestionario {
 
     /** Flujos 1.A y 1.B: aplica el plazo vencido y devuelve el aviso, o null si sigue abierto. */
     private static String verificarPlazos(Cuestionario cuestionario, LocalDateTime ahora) {
-        if (cuestionario.vencioTiempoActivo(ahora)) {
-            cuestionario.cambiarEstado(EstadoCuestionario.SIN_CONTESTAR, ahora);
-            return "El cuestionario superó el tiempo máximo permitido en estado activo y quedó Sin Contestar.";
-        }
-        if (cuestionario.vencioTiempoResolucion(ahora)) {
-            cuestionario.cambiarEstado(EstadoCuestionario.INCOMPLETO, ahora);
-            return "Superó el tiempo máximo para completar el cuestionario. El cuestionario quedó Incompleto.";
+        Optional<EstadoCuestionario> vencido = cuestionario.aplicarVencimiento(ahora);
+        if (vencido.isPresent()) {
+            return AVISOS_VENCIMIENTO.get(vencido.get());
         }
         if (cuestionario.estaAbierto() || cuestionario.getEstado() == EstadoCuestionario.COMPLETO) {
             return null;

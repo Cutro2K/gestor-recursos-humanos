@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 @Entity
 @Table(
@@ -113,27 +114,43 @@ public class Cuestionario {
         this.preguntasPorBloque = configuracion.preguntasPorBloque();
     }
 
-    /** Cambia el estado y registra la fecha y hora del cambio. */
+    /**
+     * Cambia el estado y registra la fecha y hora del cambio. El estado actual decide si la
+     * transición es válida (patrón State, ver {@link EstadoCuestionario}).
+     *
+     * @throws IllegalStateException si el estado actual no permite pasar a {@code nuevoEstado}
+     */
     public void cambiarEstado(EstadoCuestionario nuevoEstado, LocalDateTime ahora) {
+        if (!estado.permiteTransicionA(nuevoEstado)) {
+            throw new IllegalStateException(
+                    "El cuestionario no puede pasar de " + estado + " a " + nuevoEstado + ".");
+        }
         this.estado = nuevoEstado;
         this.fechaCambioEstado = ahora;
     }
 
-    /** ACTIVO o EN_PROCESO: el candidato todavía puede completarlo. */
+    /** El candidato todavía puede completarlo (lo decide el estado actual). */
     public boolean estaAbierto() {
-        return estado == EstadoCuestionario.ACTIVO || estado == EstadoCuestionario.EN_PROCESO;
+        return estado.estaAbierto();
     }
 
-    /** CU 26, flujo 1.B: superó el tiempo máximo permitido en estado ACTIVO. */
-    public boolean vencioTiempoActivo(LocalDateTime ahora) {
-        return estado == EstadoCuestionario.ACTIVO
-                && fechaGeneracion.plusMinutes(minutosMaximosActivo).isBefore(ahora);
+    /**
+     * Estado con el que se debe informar el cuestionario: si venció el plazo del estado actual
+     * (CU 26, flujos 1.A y 1.B) devuelve el estado al que pasaría, sin modificar la entidad.
+     */
+    public EstadoCuestionario estadoEfectivo(LocalDateTime ahora) {
+        return estado.estadoPorVencimiento(this, ahora).orElse(estado);
     }
 
-    /** CU 26, flujo 1.A y observación (2): desde el inicio pasó más que el tiempo de resolución. */
-    public boolean vencioTiempoResolucion(LocalDateTime ahora) {
-        return estado == EstadoCuestionario.EN_PROCESO && fechaInicio != null
-                && fechaInicio.plusMinutes(minutosMaximosResolucion).isBefore(ahora);
+    /**
+     * Si venció el plazo del estado actual, pasa al estado que corresponde y lo devuelve.
+     *
+     * @return el nuevo estado, o vacío si el cuestionario sigue vigente
+     */
+    public Optional<EstadoCuestionario> aplicarVencimiento(LocalDateTime ahora) {
+        Optional<EstadoCuestionario> vencido = estado.estadoPorVencimiento(this, ahora);
+        vencido.ifPresent(nuevo -> cambiarEstado(nuevo, ahora));
+        return vencido;
     }
 
     /** Primer bloque todavía no respondido, o null si están todos completos. */
