@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Modal, Select, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { PageHeader } from "@/components/ui/page-header";
 import { Paginacion } from "@/components/ui/paginacion";
 import { Tabla, TablaCargando, TablaVacia } from "@/components/ui/tabla/tabla";
 import { contarPaginasSiguientes, filasAConsultar } from "@/components/ui/paginas-visibles";
+import { NuevaPreguntaModal } from "@/components/preguntas/nueva-pregunta-modal";
 import { ApiError } from "@/service/api";
 import {
   Competencia,
@@ -197,9 +197,8 @@ export default function PreguntasPage() {
         actions={
           <>
             <div className="flex flex-wrap gap-2">
-              <Link href="/preguntas/nueva">
-                <Button>Nueva pregunta</Button>
-              </Link>
+              {/* CU 21: el alta se abre en un modal; al crear, la grilla se recarga con los filtros aplicados. */}
+              <NuevaPreguntaModal onCreada={() => cargarPreguntas(pagina, filtrosAplicados.current)} />
               <Button type="button" variant="secondary" onClick={() => setConfirmarSalirAbierto(true)}>
                 Salir
               </Button>
