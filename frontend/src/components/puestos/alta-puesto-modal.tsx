@@ -2,7 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { Button, Modal, Select, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import {
+  Button,
+  Modal,
+  Select,
+  Spinner,
+  Stack,
+  TextArea,
+  TextField,
+  useToast,
+} from "react-ui-lib";
+import { Tabla } from "@/components/ui/tabla/tabla";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { ApiError } from "@/service/api";
 import { listarCompetencias } from "@/service/competencias";
@@ -278,12 +288,11 @@ export function AltaPuestoModal({ open, onOpenChange, onCreado }: AltaPuestoModa
       title={puestoCreado ? "Puesto creado" : "Dar de alta Puesto"}
       description={
         puestoCreado
-          ? "El puesto se ha creado correctamente."
+          ? undefined
           : "Registrá un puesto con sus datos principales y las competencias que requiere, cada una con su ponderación mínima de 0 a 10."
       }
       size="lg"
       closeOnEscape={!guardando}
-      closeOnOutsideClick={false}
       showCloseButton={!guardando}
       actions={
         puestoCreado ? (
@@ -318,12 +327,9 @@ export function AltaPuestoModal({ open, onOpenChange, onCreado }: AltaPuestoModa
       }
     >
       {puestoCreado ? (
-        <Surface bordered padding="md">
-          <p className="text-base font-medium">
-            Se registró el puesto <strong>{puestoCreado}</strong> con sus competencias.
-          </p>
-          <p className={`${styles.muted} mt-2`}>¿Desea cargar otro?</p>
-        </Surface>
+        <p>
+          El puesto <strong>{puestoCreado}</strong> se ha creado correctamente. ¿Desea cargar otro?
+        </p>
       ) : hasRetryError ? (
         feedback
       ) : (
@@ -369,32 +375,19 @@ export function AltaPuestoModal({ open, onOpenChange, onCreado }: AltaPuestoModa
                 autoComplete="organization"
                 disabled={guardando}
               />
-              <div className={`${styles.fieldGroup} ${styles.campoAncho}`}>
-                <label htmlFor="puesto-descripcion" className={styles.label}>
-                  Descripción *
-                </label>
-                <textarea
-                  id="puesto-descripcion"
-                  name="descripcion"
-                  className={styles.textarea}
-                  placeholder="Responsabilidades y alcance del puesto…"
-                  value={datos.descripcion}
-                  maxLength={LIMITES_PUESTO.descripcion}
-                  aria-invalid={Boolean(erroresDatos.descripcion)}
-                  aria-describedby="puesto-descripcion-ayuda"
-                  onChange={(e) => cambiarDato("descripcion", e.target.value)}
-                  onBlur={() => tocar("descripcion")}
-                  disabled={guardando}
-                />
-                <div id="puesto-descripcion-ayuda" className={styles.charCount}>
-                  {datos.descripcion.length} / {LIMITES_PUESTO.descripcion} caracteres
-                </div>
-                {erroresDatos.descripcion && (
-                  <span className={styles.fieldError} role="alert">
-                    {erroresDatos.descripcion}
-                  </span>
-                )}
-              </div>
+              <TextArea
+                label="Descripción *"
+                name="descripcion"
+                className={styles.campoAncho}
+                placeholder="Responsabilidades y alcance del puesto…"
+                value={datos.descripcion}
+                maxLength={LIMITES_PUESTO.descripcion}
+                showCount
+                onChange={(valor) => cambiarDato("descripcion", valor)}
+                onBlur={() => tocar("descripcion")}
+                error={erroresDatos.descripcion}
+                disabled={guardando}
+              />
             </div>
           </section>
 
@@ -481,47 +474,47 @@ export function AltaPuestoModal({ open, onOpenChange, onCreado }: AltaPuestoModa
                 Todavía no agregaste competencias al puesto.
               </div>
             ) : (
-              <div className={styles.tableScroll}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th className={styles.celdaSel}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={todasSeleccionadas}
-                          onChange={alternarTodas}
-                          aria-label="Seleccionar todas las competencias"
-                          disabled={guardando}
-                        />
-                      </th>
-                      <th>Competencia</th>
-                      <th className={styles.celdaNumero}>Ponderación</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {agregadas.map((comp) => {
-                      const seleccionada = seleccionadas.has(comp.competenciaId);
-                      return (
-                        <tr key={comp.competenciaId} data-seleccionada={seleccionada}>
-                          <td className={styles.celdaSel}>
-                            <input
-                              type="checkbox"
-                              className={styles.checkbox}
-                              checked={seleccionada}
-                              onChange={() => alternarSeleccion(comp.competenciaId)}
-                              aria-label={`Seleccionar ${comp.nombre}`}
-                              disabled={guardando}
-                            />
-                          </td>
-                          <td className={styles.nombre}>{comp.nombre}</td>
-                          <td className={styles.celdaNumero}>{formatearPonderacion(comp.ponderacionMinima)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <Tabla
+                etiqueta="Competencias del puesto"
+                descripcion="Competencias requeridas por el puesto con su ponderación mínima."
+                filas={agregadas}
+                claveFila={(comp) => comp.competenciaId}
+                filaResaltada={(comp) => seleccionadas.has(comp.competenciaId)}
+                columnas={[
+                  {
+                    id: "seleccion",
+                    encabezado: (
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={todasSeleccionadas}
+                        onChange={alternarTodas}
+                        aria-label="Seleccionar todas las competencias"
+                        disabled={guardando}
+                      />
+                    ),
+                    tipo: "seleccion",
+                    celda: (comp) => (
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={seleccionadas.has(comp.competenciaId)}
+                        onChange={() => alternarSeleccion(comp.competenciaId)}
+                        aria-label={`Seleccionar ${comp.nombre}`}
+                        disabled={guardando}
+                      />
+                    ),
+                  },
+                  { id: "competencia", encabezado: "Competencia", tipo: "principal", celda: (comp) => comp.nombre },
+                  {
+                    id: "ponderacion",
+                    encabezado: "Ponderación",
+                    tipo: "numero",
+                    alinear: "fin",
+                    celda: (comp) => formatearPonderacion(comp.ponderacionMinima),
+                  },
+                ]}
+              />
             )}
 
             {errorGrilla && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Modal, RadioGroup, Stack, TextField, useToast } from "react-ui-lib";
+import { Button, Modal, RadioGroup, Stack, TextArea, TextField, useToast } from "react-ui-lib";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { ApiError } from "@/service/api";
 import { crearCompetencia } from "@/service/competencias";
@@ -165,7 +165,6 @@ export function AltaCompetenciaModal({ onCreada }: Props) {
       style={{ maxWidth: "38rem" }}
       size="md"
       closeOnEscape={!guardando}
-      closeOnOutsideClick={false}
       showCloseButton={!guardando}
       actions={(
         <div className={styles.modalFooter}>
@@ -229,29 +228,20 @@ export function AltaCompetenciaModal({ onCreada }: Props) {
             orientation="vertical"
           />
 
-          <div className={styles.textareaField}>
-            <label htmlFor="competencia-descripcion" className={styles.textareaLabel}>
-              Descripción (opcional)
-            </label>
-            <textarea
-              id="competencia-descripcion"
-              className={styles.textarea}
-              placeholder="Detalle o alcance de lo que evalúa esta competencia..."
-              value={descripcion}
-              maxLength={1000}
-              onChange={(e) => {
-                setDescripcion(e.target.value);
-                if (errores.descripcion) setErrores((prev) => ({ ...prev, descripcion: "" }));
-              }}
-              disabled={guardando}
-            />
-            <div className={styles.charCount}>
-              {descripcion.length} / 1000 caracteres
-            </div>
-            {errores.descripcion && (
-              <div className={styles.fieldError}>{errores.descripcion}</div>
-            )}
-          </div>
+          <TextArea
+            label="Descripción (opcional)"
+            name="descripcion"
+            placeholder="Detalle o alcance de lo que evalúa esta competencia..."
+            value={descripcion}
+            maxLength={1000}
+            showCount
+            onChange={(valor) => {
+              setDescripcion(valor);
+              if (errores.descripcion) setErrores((prev) => ({ ...prev, descripcion: "" }));
+            }}
+            error={errores.descripcion || undefined}
+            disabled={guardando}
+          />
         </Stack>
       </form>
     </Modal>

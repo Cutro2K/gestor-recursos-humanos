@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
-import { Button, RadioButton, Spinner, Stack, Surface, TextField } from "react-ui-lib";
+import { Button, Stack, Surface, TextField } from "react-ui-lib";
 import { CriteriosBusqueda } from "../ui/criterios-busqueda";
 import type { CriterioAplicado } from "../ui/criterios-busqueda";
 import { PageHeader } from "../ui/page-header";
-import { Icon } from "../ui/icon";
+import { Tabla, TablaCargando, TablaVacia } from "../ui/tabla/tabla";
 import { useErrorFeedback } from "../ui/use-error-feedback";
 import { AgregarFactorModal } from "./agregar-factor-modal";
 import { ModificarFactorModal } from "./modificar-factor-modal";
@@ -144,11 +144,6 @@ export function FactoresPanel() {
     };
   }, [consulta, recargar, reportError, clearError]);
 
-  function alternarSeleccion(id: number | null | undefined) {
-    if (typeof id !== "number") return;
-    setSelectedId((prev) => (prev === id ? null : id));
-  }
-
   function aplicar(nuevos: FiltrosFactores) {
     setCargando(true);
     setError(false);
@@ -249,78 +244,38 @@ export function FactoresPanel() {
         </div>
 
         {cargando && factores.length === 0 ? (
-          <div className={styles.status} role="status">
-            <Spinner size="sm" aria-hidden="true" />
-            <span>Cargando factores…</span>
-          </div>
+          <TablaCargando texto="Cargando factores…" />
         ) : factores.length ? (
           <>
-            <div
-              className={`${styles.tableScroll} mx-4 mb-4`}
-              tabIndex={0}
-              aria-label="Listado de factores"
-              data-cargando={cargando}
-              aria-busy={cargando}
-            >
-              <table className={styles.table}>
-                <caption className="sr-only">Factores disponibles.</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className={styles.radioCell}>
-                      <span className="sr-only">Seleccionar</span>
-                    </th>
-                    {["Código", "Nombre", "Competencia", "Orden", "Descripción"].map((titulo) => (
-                      <th key={titulo} scope="col">
-                        {titulo}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {factores.map((factor) => {
-                    const estaSeleccionado =
-                      typeof factor.id === "number" && selectedId === factor.id;
-
-                    return (
-                      <tr
-                        key={factor.id ?? factor.codigo}
-                        className={`${styles.selectableRow} ${
-                          estaSeleccionado ? styles.selectedRow : ""
-                        }`}
-                        onClick={() => alternarSeleccion(factor.id)}
-                      >
-                        <td
-                          className={styles.radioCell}
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <RadioButton
-                            label={
-                              <span className="sr-only">Seleccionar {factor.nombre}</span>
-                            }
-                            value={String(factor.id ?? factor.codigo)}
-                            checked={estaSeleccionado}
-                            onCheckedChange={() => {
-                              if (!estaSeleccionado) alternarSeleccion(factor.id);
-                            }}
-                            onClick={() => {
-                              if (estaSeleccionado) alternarSeleccion(factor.id);
-                            }}
-                            size="sm"
-                          />
-                        </td>
-                        <td className="tabular-nums font-medium">{factor.codigo}</td>
-                        <td>
-                          <span className={styles.factorName}>{factor.nombre}</span>
-                        </td>
-                        <td>{factor.nombreCompetencia ?? `Competencia #${factor.competenciaId}`}</td>
-                        <td className="tabular-nums">{factor.orden}</td>
-                        <td>{factor.descripcion || "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <Tabla
+              className="mx-4 mb-4"
+              etiqueta="Listado de factores"
+              descripcion="Factores disponibles."
+              filas={factores}
+              claveFila={(factor) => factor.id ?? factor.codigo}
+              cargando={cargando}
+              seleccion={{
+                seleccionada: selectedId,
+                onSeleccionar: (clave) => setSelectedId(typeof clave === "number" ? clave : null),
+                etiqueta: (factor) => `Seleccionar ${factor.nombre}`,
+              }}
+              columnas={[
+                { id: "codigo", encabezado: "Código", tipo: "codigo", celda: (factor) => factor.codigo },
+                { id: "nombre", encabezado: "Nombre", tipo: "principal", celda: (factor) => factor.nombre },
+                {
+                  id: "competencia",
+                  encabezado: "Competencia",
+                  celda: (factor) => factor.nombreCompetencia ?? `Competencia #${factor.competenciaId}`,
+                },
+                { id: "orden", encabezado: "Orden", tipo: "numero", celda: (factor) => factor.orden },
+                {
+                  id: "descripcion",
+                  encabezado: "Descripción",
+                  tipo: "largo",
+                  celda: (factor) => factor.descripcion || "—",
+                },
+              ]}
+            />
 
             {cursor !== null && !cargando && (
               <div className="flex justify-center pb-4">
@@ -389,19 +344,15 @@ export function FactoresPanel() {
           </>
         ) : (
           !error && (
-            <div className={styles.empty}>
-              <span className={styles.uploadIcon}>
-                <Icon name="layers" width="26" height="26" />
-              </span>
-              <h3 className="text-lg font-semibold">
-                {hayFiltros ? "Sin coincidencias" : "Todavía no hay factores"}
-              </h3>
-              <p className={`${styles.muted} max-w-lg`}>
-                {hayFiltros
+            <TablaVacia
+              icono="layers"
+              titulo={hayFiltros ? "Sin coincidencias" : "Todavía no hay factores"}
+              descripcion={
+                hayFiltros
                   ? "No se encontraron resultados para los criterios ingresados."
-                  : "Creá tu primer factor desde el botón Agregar factor."}
-              </p>
-            </div>
+                  : "Creá tu primer factor desde el botón Agregar factor."
+              }
+            />
           )
         )}
       </Surface>

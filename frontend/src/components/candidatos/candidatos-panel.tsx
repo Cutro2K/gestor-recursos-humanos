@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import { Button, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { CriteriosBusqueda } from "@/components/ui/criterios-busqueda";
 import type { CriterioAplicado } from "@/components/ui/criterios-busqueda";
-import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/components/ui/page-header";
+import { Tabla, TablaCargando, TablaVacia } from "@/components/ui/tabla/tabla";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { listarCandidatos } from "@/service/candidatos";
 import type { Candidato, FiltrosCandidatos } from "@/service/candidatos";
@@ -220,46 +220,42 @@ export function CandidatosPanel() {
         </div>
 
         {cargando && candidatos.length === 0 ? (
-          <div className={styles.status} role="status">
-            <Spinner size="sm" aria-hidden="true" /><span>Cargando candidatos…</span>
-          </div>
+          <TablaCargando texto="Cargando candidatos…" />
         ) : candidatos.length ? (
-          <div
-            className={`${styles.tableScroll} mx-4 mb-4`}
-            tabIndex={0}
-            aria-label="Listado de candidatos activos"
-            data-cargando={cargando}
-            aria-busy={cargando}
-          >
-            <table className={styles.table}>
-              <caption className="sr-only">Candidatos disponibles para una evaluación.</caption>
-              <thead><tr>
-                {["N.º", "Apellido y nombre", "Documento", "Email"].map((titulo) => (
-                  <th key={titulo} scope="col">{titulo}</th>
-                ))}
-              </tr></thead>
-              <tbody>
-                {candidatos.map((candidato) => (
-                  <tr key={candidato.id}>
-                    <td className="tabular-nums">{candidato.nroCandidato}</td>
-                    <td><span className={styles.candidateName}>{candidato.apellido}, {candidato.nombre}</span></td>
-                    <td className="whitespace-nowrap">{candidato.tipoDocumento} {candidato.nroDocumento}</td>
-                    <td className={styles.email}>{candidato.email}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Tabla
+            className="mx-4 mb-4"
+            etiqueta="Listado de candidatos activos"
+            descripcion="Candidatos disponibles para una evaluación."
+            filas={candidatos}
+            claveFila={(candidato) => candidato.id}
+            cargando={cargando}
+            columnas={[
+              { id: "nro", encabezado: "N.º", tipo: "codigo", celda: (candidato) => candidato.nroCandidato },
+              {
+                id: "nombre",
+                encabezado: "Apellido y nombre",
+                tipo: "principal",
+                celda: (candidato) => `${candidato.apellido}, ${candidato.nombre}`,
+              },
+              {
+                id: "documento",
+                encabezado: "Documento",
+                tipo: "codigo",
+                celda: (candidato) => `${candidato.tipoDocumento} ${candidato.nroDocumento}`,
+              },
+              { id: "email", encabezado: "Email", className: styles.email, celda: (candidato) => candidato.email },
+            ]}
+          />
         ) : !error && (
-          <div className={styles.empty}>
-            <span className={styles.uploadIcon}><Icon name="users" width="26" height="26" /></span>
-            <h3 className="text-lg font-semibold">{hayFiltros ? "Sin coincidencias" : "Todavía no hay candidatos"}</h3>
-            <p className={`${styles.muted} max-w-lg`}>
-              {hayFiltros
+          <TablaVacia
+            icono="users"
+            titulo={hayFiltros ? "Sin coincidencias" : "Todavía no hay candidatos"}
+            descripcion={
+              hayFiltros
                 ? "No se encontraron resultados para los criterios ingresados."
-                : "Importá tu primer archivo CSV desde el botón Importar candidatos. Vas a poder revisar cada fila antes de confirmar."}
-            </p>
-          </div>
+                : "Importá tu primer archivo CSV desde el botón Importar candidatos. Vas a poder revisar cada fila antes de confirmar."
+            }
+          />
         )}
 
         {cursor !== null && !cargando && (

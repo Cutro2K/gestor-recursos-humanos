@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button, Stack, Surface, Tabs } from "react-ui-lib";
+import { Tabla, TablaVacia } from "@/components/ui/tabla/tabla";
+import type { ColumnaTabla } from "@/components/ui/tabla/tabla";
 import { COLUMNAS_CSV } from "@/service/candidatos";
 import type {
   AccionImportacion, ErrorFila, FilaPrevisualizacion, Previsualizacion, ResumenErrores,
@@ -14,6 +16,84 @@ const ACCIONES: { accion: AccionImportacion; etiqueta: string }[] = [
   { accion: "ACTUALIZAR", etiqueta: "Actualización" },
   { accion: "ELIMINAR", etiqueta: "Baja" },
   { accion: "RECHAZAR", etiqueta: "Rechazada" },
+];
+
+/** Tabla no admite atributos data-* en la fila: el color de cada acción va por clase. */
+const CLASE_FILA_ACCION: Record<AccionImportacion, string> = {
+  CREAR: styles.filaCrear,
+  ACTUALIZAR: styles.filaActualizar,
+  ELIMINAR: styles.filaEliminar,
+  RECHAZAR: styles.filaRechazar,
+};
+
+const COLUMNAS_PREVIEW: ColumnaTabla<FilaPrevisualizacion>[] = [
+  { id: "fila", encabezado: "Fila", tipo: "numero", celda: (fila) => fila.fila },
+  {
+    id: "accion",
+    encabezado: "Acción",
+    tipo: "estado",
+    celda: (fila) => (
+      <span className={styles.badge} data-action={fila.accion}>
+        {ACCIONES.find(({ accion }) => accion === fila.accion)?.etiqueta}
+      </span>
+    ),
+  },
+  {
+    id: "candidato",
+    encabezado: "Candidato",
+    tipo: "principal",
+    celda: (fila) => (
+      <>
+        <span className="block">
+          {[fila.valores.Apellido, fila.valores.Nombre].filter(Boolean).join(", ") || "Sin nombre"}
+        </span>
+        <span className={`${styles.muted} font-normal`}>N.º {fila.valores["Nro candidato"] || "—"}</span>
+      </>
+    ),
+  },
+  {
+    id: "documento",
+    encabezado: "Documento",
+    tipo: "codigo",
+    celda: (fila) => `${fila.valores["Tipo documento"]} ${fila.valores["Nro documento"] || "—"}`,
+  },
+  { id: "email", encabezado: "Email", className: styles.email, celda: (fila) => fila.valores.Email || "—" },
+  {
+    id: "detalle",
+    encabezado: "Detalle",
+    celda: (fila) => (
+      <details className={styles.details}>
+        <summary>
+          {fila.errores.length
+            ? `${fila.errores.length} ${fila.errores.length === 1 ? "problema" : "problemas"}`
+            : "Ver datos"}
+        </summary>
+        {fila.errores.length > 0 && (
+          <ul aria-label={`Errores en fila ${fila.fila}`}>
+            {fila.errores.map((error, index) => (
+              <li key={index}><strong>{error.campo}:</strong> {error.mensaje}</li>
+            ))}
+          </ul>
+        )}
+        <dl>
+          {COLUMNAS_CSV.map((columna) => (
+            <div key={columna}>
+              <dt>{columna}</dt>
+              <dd>{fila.valores[columna] || "Sin valor"}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    ),
+  },
+];
+
+type ErrorNumerado = ErrorFila & { indice: number };
+
+const COLUMNAS_ERRORES: ColumnaTabla<ErrorNumerado>[] = [
+  { id: "fila", encabezado: "Fila", tipo: "numero", celda: (error) => error.fila },
+  { id: "campo", encabezado: "Campo", celda: (error) => error.campo },
+  { id: "problema", encabezado: "Problema", tipo: "largo", celda: (error) => error.mensaje },
 ];
 
 export function ResumenOperaciones({
@@ -96,64 +176,19 @@ function TablaPreview({ filas }: { filas: FilaPrevisualizacion[] }) {
   return (
     <div className={layout.previewRows}>
       {!filas.length ? (
-        <p className={`${styles.muted} ${layout.previewEmpty}`} role="status">No hay filas en esta categoría.</p>
-      ) : (
-        <div className={`${styles.tableScroll} ${layout.previewTableScroll}`} tabIndex={0} aria-label="Previsualización de candidatos">
-          <table className={styles.table}>
-            <caption className="sr-only">Filas del archivo y acciones previstas. Abrí el detalle para ver los 11 campos.</caption>
-            <thead>
-              <tr>{["Fila", "Acción", "Candidato", "Documento", "Email", "Detalle"].map((titulo) => (
-                <th key={titulo} scope="col">{titulo}</th>
-              ))}</tr>
-            </thead>
-            <tbody>
-              {visibles.map((fila) => (
-                <tr key={fila.fila} className={styles.previewRow} data-action={fila.accion}>
-                  <td>{fila.fila}</td>
-                  <td>
-                    <span className={styles.badge} data-action={fila.accion}>
-                      {ACCIONES.find(({ accion }) => accion === fila.accion)?.etiqueta}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={styles.candidateName}>
-                      {[fila.valores.Apellido, fila.valores.Nombre].filter(Boolean).join(", ") || "Sin nombre"}
-                    </span>
-                    <span className={styles.muted}>N.º {fila.valores["Nro candidato"] || "—"}</span>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    {fila.valores["Tipo documento"]} {fila.valores["Nro documento"] || "—"}
-                  </td>
-                  <td className={styles.email}>{fila.valores.Email || "—"}</td>
-                  <td>
-                    <details className={styles.details}>
-                      <summary>
-                        {fila.errores.length
-                          ? `${fila.errores.length} ${fila.errores.length === 1 ? "problema" : "problemas"}`
-                          : "Ver datos"}
-                      </summary>
-                      {fila.errores.length > 0 && (
-                        <ul aria-label={`Errores en fila ${fila.fila}`}>
-                          {fila.errores.map((error, index) => (
-                            <li key={index}><strong>{error.campo}:</strong> {error.mensaje}</li>
-                          ))}
-                        </ul>
-                      )}
-                      <dl>
-                        {COLUMNAS_CSV.map((columna) => (
-                          <div key={columna}>
-                            <dt>{columna}</dt>
-                            <dd>{fila.valores[columna] || "Sin valor"}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className={layout.previewEmpty} role="status">
+          <TablaVacia compacta titulo="No hay filas en esta categoría." />
         </div>
+      ) : (
+        <Tabla
+          className={layout.previewTableScroll}
+          etiqueta="Previsualización de candidatos"
+          descripcion="Filas del archivo y acciones previstas. Abrí el detalle para ver los 11 campos."
+          filas={visibles}
+          claveFila={(fila) => fila.fila}
+          claseFila={(fila) => `${styles.previewRow} ${CLASE_FILA_ACCION[fila.accion]}`}
+          columnas={COLUMNAS_PREVIEW}
+        />
       )}
       <Paginacion pagina={pagina} total={filas.length} onChange={setPagina} unidad="filas" />
     </div>
@@ -168,19 +203,15 @@ export function ReporteErrores({ errores }: { errores: ErrorFila[] }) {
   return (
     <Stack gap="md">
       <h3 className="text-sm font-semibold">Errores por fila</h3>
-      <div className={styles.tableScroll} tabIndex={0} aria-label="Reporte de filas rechazadas">
-        <table className={styles.table}>
-          <caption className="sr-only">Motivos por los que se rechazaron filas durante la importación.</caption>
-          <thead><tr><th scope="col">Fila</th><th scope="col">Campo</th><th scope="col">Problema</th></tr></thead>
-          <tbody>
-            {errores.slice(pagina * TAMANO_PAGINA, (pagina + 1) * TAMANO_PAGINA).map((error, index) => (
-              <tr key={`${error.fila}-${index}`}>
-                <td>{error.fila}</td><td>{error.campo}</td><td>{error.mensaje}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Tabla
+        etiqueta="Reporte de filas rechazadas"
+        descripcion="Motivos por los que se rechazaron filas durante la importación."
+        filas={errores
+          .slice(pagina * TAMANO_PAGINA, (pagina + 1) * TAMANO_PAGINA)
+          .map((error, index) => ({ ...error, indice: pagina * TAMANO_PAGINA + index }))}
+        claveFila={(error) => error.indice}
+        columnas={COLUMNAS_ERRORES}
+      />
       <Paginacion pagina={pagina} total={errores.length} onChange={setPagina} unidad="errores" />
     </Stack>
   );

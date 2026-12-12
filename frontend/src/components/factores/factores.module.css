@@ -26,7 +26,7 @@
 
 .muted {
   color: var(--ui-muted);
-  font-size: 0.875rem;
+  font-size: var(--texto-sm);
   line-height: 1.6;
 }
 
@@ -68,7 +68,7 @@
   margin: 0;
   list-style: none;
   color: var(--ui-muted);
-  font-size: 0.8rem;
+  font-size: var(--texto-sm);
 }
 
 .steps li {
@@ -84,6 +84,9 @@
   height: 25px;
   border: 1px solid var(--ui-border);
   border-radius: 50%;
+  /* Centra la cifra y no la caja de línea de la fuente (ver .pasoNumero en evaluaciones). */
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
 }
 
 .steps [aria-current="step"] {
@@ -109,7 +112,7 @@
 .summaryNumber {
   display: block;
   color: var(--action-color);
-  font-size: 1.7rem;
+  font-size: var(--texto-cifra);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -129,7 +132,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--action-color) 9%, var(--ui-surface));
   color: var(--action-color);
-  font-size: 0.75rem;
+  font-size: var(--texto-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -142,21 +145,6 @@
   background: currentColor;
 }
 
-.tableScroll {
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--ui-border);
-  border-radius: 12px;
-  transition: opacity 150ms ease;
-}
-
-/* Mientras llega una búsqueda nueva, la tabla anterior queda atenuada en vez de saltar a un spinner. */
-.tableScroll[data-cargando="true"] {
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.tableScroll:focus-visible,
 .details summary:focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: 3px;
@@ -172,39 +160,12 @@
   white-space: nowrap;
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-  text-align: left;
-}
-
-.table th {
-  padding: 13px 16px;
-  background: color-mix(in srgb, var(--ui-muted) 5%, var(--ui-surface));
-  color: var(--ui-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.table td {
-  padding: 14px 16px;
-  vertical-align: middle;
-}
-
 .previewRow {
   background: color-mix(in srgb, var(--action-color) 5%, var(--ui-surface));
 }
 
 .previewRow > td:first-child {
   border-left: 3px solid var(--action-color);
-}
-
-.factorName {
-  display: block;
-  min-width: 130px;
-  font-weight: 600;
 }
 
 .email {
@@ -237,7 +198,7 @@
 
 .details dt {
   color: var(--ui-muted);
-  font-size: 0.75rem;
+  font-size: var(--texto-xs);
 }
 
 .details dd {
@@ -258,31 +219,13 @@
   gap: 8px 20px;
   padding-top: 10px;
   list-style: none;
-  font-size: 0.85rem;
+  font-size: var(--texto-sm);
 }
 
 .fileName {
   overflow-wrap: anywhere;
-  font-size: 0.9rem;
+  font-size: var(--texto-sm);
   font-weight: 600;
-}
-
-.status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 160px;
-  color: var(--ui-muted);
-}
-
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 56px 20px;
-  text-align: center;
 }
 
 .footerNote {
@@ -290,30 +233,7 @@
   align-self: center;
   min-width: 180px;
   color: var(--ui-muted);
-  font-size: 0.8rem;
-}
-
-.selectableRow {
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-
-.selectableRow:hover {
-  background: color-mix(in srgb, var(--ui-accent) 4%, var(--ui-surface));
-}
-
-.selectedRow {
-  background: color-mix(in srgb, var(--ui-accent) 9%, var(--ui-surface));
-}
-
-.selectedRow:hover {
-  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-surface));
-}
-
-.radioCell {
-  width: 48px;
-  padding-right: 4px;
-  vertical-align: middle;
+  font-size: var(--texto-sm);
 }
 
 /* Recorta la barra mientras su altura se anima; el padding va adentro para que llegue a 0. */
@@ -343,46 +263,10 @@
   background: color-mix(in srgb, var(--ui-accent) 4%, var(--ui-surface));
 }
 
-.fieldGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.selectLabel {
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.selectControl {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--ui-border);
-  border-radius: 10px;
-  background: var(--ui-surface);
-  color: inherit;
-  font-size: 0.875rem;
-}
-
-.selectControl:focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 2px;
-}
-
-.selectControl[aria-invalid="true"] {
-  border-color: var(--ui-danger, #b32931);
-}
-
-.fieldError {
-  color: var(--ui-danger, #b32931);
-  font-size: 0.78rem;
-}
-
 @media (max-width: 760px) {
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 440px) {
-  .table td, .table th { padding: 12px; }
   .dropzone { padding: 24px 12px; }
 }

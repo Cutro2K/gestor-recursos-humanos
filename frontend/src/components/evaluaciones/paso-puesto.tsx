@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
-import { Button, Modal, Stack, Surface } from "react-ui-lib";
+import { Button, Modal, Select, Stack, Surface } from "react-ui-lib";
+import { Tabla, TablaVacia } from "@/components/ui/tabla/tabla";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { consultarCompetenciasPuesto, listarPuestos } from "@/service/evaluaciones";
 import type { CompetenciaPuesto, Puesto } from "@/service/evaluaciones";
@@ -141,39 +142,22 @@ export function PasoPuesto({ encabezado, puestoInicial, onVolver, onSiguiente }:
         <Stack gap="lg" layout={false}>
           <h2 id="titulo-puesto" className="font-semibold">Función o puesto a evaluar</h2>
 
-          <div className={styles.campo}>
-            <label htmlFor="evaluacion-puesto" className={styles.etiqueta}>
-              Función o puesto *
-            </label>
-            <select
-              id="evaluacion-puesto"
-              name="puestoId"
-              className={styles.selectControl}
-              value={puestoId}
-              disabled={cargandoPuestos}
-              aria-invalid={Boolean(errorPuesto)}
-              aria-describedby={errorPuesto ? "evaluacion-puesto-error" : undefined}
-              onChange={(e) => elegirPuesto(e.target.value)}
-            >
-              <option value="">
-                {cargandoPuestos
-                  ? "Cargando funciones o puestos…"
-                  : puestos.length === 0
-                    ? "No hay funciones o puestos activos"
-                    : "Seleccionar función o puesto…"}
-              </option>
-              {puestos.map((p) => (
-                <option key={p.id} value={String(p.id)}>
-                  {p.nombre} — {p.empresa}
-                </option>
-              ))}
-            </select>
-            {errorPuesto && (
-              <span id="evaluacion-puesto-error" className={styles.error} role="alert">
-                {errorPuesto}
-              </span>
-            )}
-          </div>
+          <Select
+            label="Función o puesto *"
+            name="puestoId"
+            value={puestoId}
+            disabled={cargandoPuestos}
+            onChange={elegirPuesto}
+            error={errorPuesto || undefined}
+            placeholder={
+              cargandoPuestos
+                ? "Cargando funciones o puestos…"
+                : puestos.length === 0
+                  ? "No hay funciones o puestos activos"
+                  : "Seleccionar función o puesto…"
+            }
+            options={puestos.map((p) => ({ value: String(p.id), label: `${p.nombre} — ${p.empresa}` }))}
+          />
         </Stack>
 
         {/* Fuera del Stack: así el espacio de separación también se anima en lugar de aparecer de golpe. */}
@@ -195,35 +179,33 @@ export function PasoPuesto({ encabezado, puestoInicial, onVolver, onSiguiente }:
               >
                 <h3 className="mb-2 text-sm font-semibold">Competencias requeridas</h3>
                 {competencias.length === 0 ? (
-                  <p className={styles.vacio}>
-                    Esta función o puesto no tiene competencias asociadas, así que no puede evaluarse.
-                  </p>
+                  <TablaVacia
+                    icono="target"
+                    titulo="Sin competencias"
+                    descripcion="Esta función o puesto no tiene competencias asociadas, así que no puede evaluarse."
+                  />
                 ) : (
-                  <div
-                    className={styles.tableScroll}
-                    style={{ margin: 0 }}
-                    tabIndex={0}
-                    aria-label="Competencias requeridas"
-                    data-cargando={cargandoCompetencias}
-                    aria-busy={cargandoCompetencias}
-                  >
-                    <table className={styles.table}>
-                      <thead>
-                        <tr>
-                          <th scope="col">Competencia</th>
-                          <th scope="col">Ponderación requerida</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {competencias.map((competencia) => (
-                          <tr key={competencia.competenciaId}>
-                            <td>{competencia.nombre}</td>
-                            <td className="tabular-nums">{formatoPonderacion.format(competencia.ponderacionMinima)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <Tabla
+                    alturaMaxima={340}
+                    etiqueta="Competencias requeridas"
+                    filas={competencias}
+                    claveFila={(competencia) => competencia.competenciaId}
+                    cargando={cargandoCompetencias}
+                    columnas={[
+                      {
+                        id: "competencia",
+                        encabezado: "Competencia",
+                        tipo: "principal",
+                        celda: (competencia) => competencia.nombre,
+                      },
+                      {
+                        id: "ponderacion",
+                        encabezado: "Ponderación requerida",
+                        tipo: "numero",
+                        celda: (competencia) => formatoPonderacion.format(competencia.ponderacionMinima),
+                      },
+                    ]}
+                  />
                 )}
               </motion.div>
             </motion.div>
@@ -243,8 +225,6 @@ export function PasoPuesto({ encabezado, puestoInicial, onVolver, onSiguiente }:
       <Modal
         open={noEvaluables.length > 0}
         onOpenChange={() => router.push("/")}
-        closeOnEscape={false}
-        closeOnOutsideClick={false}
         showCloseButton={false}
         title="Competencias que no pueden ser evaluadas"
         description={`La función o puesto ${puesto?.nombre ?? ""} tiene competencias sin ningún factor con al menos 2 preguntas activas, así que los candidatos no pueden ser evaluados.`}
