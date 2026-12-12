@@ -2,7 +2,7 @@
 
 - **Actor:** candidato
 - **Pantalla:** `/cuestionarios` (instrucciones → bloques de preguntas → resultado)
-- **API:** `GET /api/cuestionarios/actual`, `POST /api/cuestionarios/{id}/instrucciones`,
+- **API:** `GET /api/cuestionarios/actual`, `POST /api/cuestionarios/{id}/iniciar`,
   `GET /api/cuestionarios/{id}/bloque-actual`, `POST /api/cuestionarios/{id}/bloque`, `POST /api/cuestionarios/{id}/finalizar`
 - **Implementación:** completa. Los vencimientos (1.A y 1.B) se aplican al abrir el cuestionario.
 
@@ -46,8 +46,9 @@ Para entrar como candidato: `/login` → pestaña **Candidato** → Tipo `DNI`, 
 1. Entrar con `32600001` / `CU26FLJ1`.
 
 **Esperado (paso 1):** pantalla "Cuestionario" con "Puesto: CU26 Analista de Datos", la sección
-**Instrucciones** (el texto configurado), **Tiempo máximo**, **Accesos** y los botones **Cancelar**
-y **Aceptar**.
+**Instrucciones** (el texto configurado), **Tiempo máximo** (en minutos), **Accesos** ("1 de 99": el
+login ya contó este acceso), el aviso de que al aceptar empieza a correr el tiempo y los botones
+**Cancelar** y **Aceptar**.
 
 2. **Aceptar** (paso 2).
 
@@ -59,8 +60,8 @@ SELECT b.numero, count(p.id) FROM bloque_cuestionario b
   JOIN cuestionario c ON c.id = b.cuestionario_id
  WHERE c.clave_ingreso = 'CU26FLJ1' GROUP BY b.numero ORDER BY 1;
 ```
-**Esperado (paso 4):** el bloque 1 con la barra de progreso y las preguntas con las opciones Malo,
-Bueno y Excelente. El botón dice **Siguiente**.
+**Esperado (paso 4):** "Bloque 1 de 3" con la barra de progreso y las 2 preguntas numeradas, con
+las opciones Malo, Bueno y Excelente. El botón dice **Siguiente**.
 
 3. Responder las 2 preguntas → **Siguiente** (pasos 5 a 7), y lo mismo en el bloque 2.
 
@@ -137,8 +138,9 @@ deja el cuestionario `COMPLETO`.
 #### CP-26-07
 1. Entrar con `32600007` / `CU26CAN7` → **Cancelar**.
 
-**Esperado:** "Cancelaste el inicio del cuestionario". El cuestionario **sigue ACTIVO**, sin
-`fecha_inicio` y sin bloques:
+**Esperado:** aviso "Cancelaste el inicio del cuestionario" con "Podés volver a ingresar más tarde,
+mientras te queden accesos y no venza el plazo." y el botón **Ver instrucciones**. El cuestionario
+**sigue ACTIVO**, sin `fecha_inicio` y sin bloques:
 ```sql
 SELECT estado, fecha_inicio, (SELECT count(*) FROM bloque_cuestionario b WHERE b.cuestionario_id = c.id)
 FROM cuestionario c WHERE clave_ingreso = 'CU26CAN7';

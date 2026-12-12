@@ -25,9 +25,9 @@ detalle) con las ponderaciones 0 / 2.5 / 5 / 7.5 / 10.
 botones para agregar ni quitar ítems.
 
 #### CP-30-02 · Cambiar la descripción y los textos de los ítems
-1. Descripción `ESCALA DE CALIDAD DEL TRABAJO`, ítem 2 `ACEPTABLE` → guardar.
+1. Descripción `ESCALA DE CALIDAD DEL TRABAJO`, ítem 2 `ACEPTABLE` → **Aceptar**.
 
-**Esperado:** "Opción de respuesta actualizada – La operación ha culminado con éxito.".
+**Esperado:** toast "Opción de respuesta actualizada – La operación ha culminado con éxito.".
 
 #### CP-30-03 · La pregunta que la usa conserva sus ponderaciones
 1. Después de CP-30-02:
@@ -37,10 +37,10 @@ JOIN pregunta_item_opcion pio ON pio.pregunta_id = p.id JOIN item_opcion io ON i
 WHERE p.nombre = 'CU30 Revisa su trabajo' ORDER BY io.orden;
 ```
 **Esperado:** el ítem 2 dice "ACEPTABLE" y las ponderaciones siguen siendo 0 / 2.5 / 5 / 7.5 / 10.
-En **Preguntas**, la grilla muestra la opción con el texto nuevo.
+En la edición de la pregunta (CU 022), la grilla de puntajes muestra "ACEPTABLE".
 
 #### CP-30-04 · Reordenar ítems
-1. Intercambiar los órdenes de "Malo" (1) y "Regular" (2) → guardar.
+1. Intercambiar los órdenes de "Malo" (1) y "Regular" (2) → **Aceptar**.
 
 **Esperado:** se guarda. Los órdenes siguen siendo consecutivos 1 a 5.
 
@@ -48,7 +48,7 @@ En **Preguntas**, la grilla muestra la opción con el texto nuevo.
 
 | ID | Acción | Esperado |
 |----|--------|----------|
-| CP-30-05 | Descripción vacía | Se marca como obligatoria. |
+| CP-30-05 | Descripción vacía | "La descripción es obligatoria." |
 | CP-30-06 | Dos ítems con el mismo texto (`BUENO` y `BUENO`) | "La descripción del ítem de opción no puede repetirse." |
 | CP-30-07 | Órdenes con salto (1, 2, 3, 4, 6) | "El orden de visualización debe ser consecutivo comenzando en 1 sin saltos ni repeticiones." |
 
@@ -67,4 +67,4 @@ Con `PUT /api/opciones-respuesta/{id}` y el token del consultor:
 | ID | Requisito | Esperado |
 |----|-----------|----------|
 | CP-30-11 | Cancelar | Cambiar un ítem → **Cancelar**: no cambia. |
-| CP-30-12 | Mayúsculas | Escribir un ítem en minúsculas: se guarda en mayúsculas. |
+| CP-30-12 | Mayúsculas | La descripción y los ítems se pasan a mayúsculas mientras se escriben y se guardan así. |

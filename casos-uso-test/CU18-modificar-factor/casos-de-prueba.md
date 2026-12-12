@@ -92,5 +92,5 @@ cierra el diálogo y la grilla muestra el nombre nuevo.
 |----|-----------|----------|
 | CP-18-11 | `Shift+Tab` retrocede un campo | El foco vuelve al campo anterior. |
 | CP-18-12 | Click y `Enter` tienen el mismo efecto | `Enter` sobre **Aceptar** guarda. |
-| CP-18-13 | Literales en mayúsculas | Escribir el nombre en minúsculas y **verificar** que se guarde en mayúsculas. |
+| CP-18-13 | Literales en mayúsculas | Nombre y Descripción se pasan a mayúsculas mientras se escriben y se guardan así. |
 | CP-18-14 | Cancelar | Cambiar datos de CU18 Planificación → **Cancelar**: la grilla no cambia. |

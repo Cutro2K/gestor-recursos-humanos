@@ -22,8 +22,9 @@ Cada alta exitosa crea un factor: usar `C17-FAC-10`, `C17-FAC-11`, … o recarga
 ### Flujo principal
 
 #### CP-17-01 · Alta exitosa y "No" (pasos 1 a 6)
-1. **Nuevo factor** (paso 1). Verificar **Competencia** (selección), **Código \***, **Nombre \***,
-   **Nro de orden \*** y **Descripción \***, con **Cancelar** y **Aceptar**.
+1. **Nuevo factor** (paso 1). Verificar el diálogo "Dar de alta Factor" con **Competencia \***
+   (selección), **Código \***, **Nombre \***, **Nro de orden \*** y **Descripción \***, con
+   **Cancelar** y **Aceptar**.
 2. Competencia `CU17 Competencia sin factores`, Código `C17-FAC-10`, Nombre `CU17 DELEGACIÓN`,
    Nro de orden `1`, Descripción `ASIGNACIÓN DE TAREAS`.
 3. **Aceptar** (paso 2).
@@ -33,7 +34,7 @@ correctamente." y "¿Desea cargar otro?" con **Sí** y **No**.
 
 4. **No** (paso 5).
 
-**Esperado:** se cierra el diálogo. Buscar factor `cu17` muestra CU17 Delegación en la competencia
+**Esperado:** se cierra el diálogo. Buscar factor `cu17` muestra CU17 DELEGACIÓN en la competencia
 CU17 Competencia sin factores.
 
 #### CP-17-02 · Rama 5.A: "Sí"
@@ -75,8 +76,7 @@ registrado." El diálogo conserva los datos.
 **Esperado:** "El orden 1 ya está en uso para esta competencia."
 
 #### CP-17-08 · El mismo orden en otra competencia sí se permite
-1. Competencia `CU17 Competencia sin factores`, Código `C17-FAC-14`, Nombre `CU17 VISIÓN`, orden `3`
-   (en CU17 Liderazgo el 3 también está libre; probar además el `2`, que está ocupado en Liderazgo pero no en esta).
+1. Competencia `CU17 Competencia sin factores`, Código `C17-FAC-14`, Nombre `CU17 VISIÓN`, orden `3`.
 
 **Esperado:** alta exitosa.
 
@@ -100,9 +100,9 @@ POST /api/factores
 |----|-----------|----------------|----------|
 | CP-17-10 | `Shift+Tab` retrocede un campo | Desde Nombre, `Shift+Tab` | Vuelve a Código. |
 | CP-17-11 | Click y `Enter` tienen el mismo efecto | Foco en **Aceptar** + `Enter` | Registra igual. |
-| CP-17-12 | Literales en mayúsculas | Nombre `cu17 escucha` | Debería guardarse en mayúsculas. **Verificar.** |
-| CP-17-13 | Longitudes | Código > 20, Nombre > 50 | "El código no puede superar los 20 caracteres." / "El nombre no puede superar los 50 caracteres." |
-| CP-17-14 | Mecanismo para gestionar el orden | Observar el campo Nro de orden | Es un número entero libre. **Verificar** si ayuda a elegir un orden libre. |
+| CP-17-12 | Literales en mayúsculas | Código `c17-fac-16`, Nombre `cu17 escucha` | Código, Nombre y Descripción se pasan a mayúsculas mientras se escriben y se guardan así. |
+| CP-17-13 | Longitudes | Escribir más de 20 caracteres en Código y más de 50 en Nombre | Los campos no aceptan más que el límite. |
+| CP-17-14 | Mecanismo para gestionar el orden | Observar el campo Nro de orden | Es un campo numérico libre: no sugiere ni lista los órdenes libres. La unicidad la controla la API (CP-17-07). |
 | CP-17-15 | Cancelar | Datos cargados → **Cancelar** | No se crea. |
 
 ## Diferencias con el enunciado

@@ -129,7 +129,7 @@ sale con variante informativa y la tabla **Errores por fila**. En la base solo s
 
 | ID | Prueba | Esperado |
 |----|--------|----------|
-| CP-06-09 | Apellido `oma` | Lista a Romero, Ezequiel (búsqueda por "contiene"). |
+| CP-06-09 | Apellido `omer` | Lista a Romero, Ezequiel (búsqueda por "contiene"). |
 | CP-06-10 | N.º de candidato `abc` | Toast "Revisá el número de candidato – Ingresá un número de candidato entero y positivo." |
 | CP-06-11 | Apellido `zzz` | "Sin coincidencias – No se encontraron resultados para los criterios ingresados." |
 

@@ -34,8 +34,9 @@ Los tres requieren la competencia `CU08 Análisis financiero`.
 | Nombre del puesto | `contable` | Solo CU08 Analista Contable. |
 | Empresa | `litoral cu08` | Solo CU08 Tesorero. |
 
-**Esperado:** la grilla muestra **Código**, **Nombre del puesto** y **Empresa** (y las
-competencias requeridas). Los criterios aplicados aparecen como fichas y el resumen dice "N resultado(s)".
+**Esperado:** la grilla muestra **Código**, **Nombre del puesto**, **Empresa** y **Competencias
+requeridas** (cada una como "nombre · ponderación"). Los criterios aplicados aparecen como fichas y
+el resumen dice "3 resultados" (o "1 resultado").
 
 #### CP-08-03 · Combinar criterios
 | Nombre | Empresa | Esperado |
@@ -56,18 +57,19 @@ competencias requeridas). Los criterios aplicados aparecen como fichas y el resu
 ### Rama 3.A: Nuevo sin haber buscado
 
 #### CP-08-06 · Nuevo → CU 009 → la grilla se actualiza (3.A.1 y 3.A.2)
-1. Entrar a **Puestos** sin buscar y presionar **Nuevo puesto**.
+1. Entrar a **Puestos** sin buscar y presionar **Nuevo puesto** (abre la página `/puestos/nuevo`).
 2. Cargar: Código `C08-PUE-04`, Nombre `CU08 CONTADOR GENERAL`, Empresa `CONTADORES ASOCIADOS CU08`,
    Descripción `LIQUIDACIÓN DE IMPUESTOS`, competencia `C08-COMP-01 - CU08 Análisis financiero` con
-   ponderación `6`. **Aceptar** y responder **No**.
+   ponderación `6` → **Agregar**. **Aceptar** y responder **No** en el diálogo "Puesto creado".
 3. Buscar Nombre `cu08`.
 
-**Esperado:** el diálogo se cierra y la grilla incluye CU08 Contador General (4 resultados).
+**Esperado:** se vuelve a `/puestos` y la grilla incluye CU08 CONTADOR GENERAL (4 resultados).
 
-#### CP-08-07 · Nuevo desde el estado vacío
+#### CP-08-07 · Nuevo desde una búsqueda sin resultados
 1. Buscar Nombre `zzz`.
 
-**Esperado:** el estado vacío ofrece **Nuevo puesto** y abre el mismo diálogo.
+**Esperado:** el estado vacío ofrece **Limpiar filtros**. El botón **Nuevo puesto** del encabezado
+sigue disponible y abre la misma página de alta.
 
 ### Ramas 5.A y 5.B: no implementadas
 
@@ -80,9 +82,10 @@ competencias requeridas). Los criterios aplicados aparecen como fichas y el resu
 
 | ID | Requisito | Esperado |
 |----|-----------|----------|
-| CP-08-10 | "Salir sin guardar" | En el diálogo de alta, cargar datos y presionar **Cancelar** (o la X): se cierra sin guardar y la grilla no cambia. |
+| CP-08-10 | "Salir sin guardar" | En la página de alta, cargar datos y presionar **Cancelar**: vuelve a `/puestos` sin guardar y la grilla no cambia. |
 
 ## Diferencias con el enunciado
 
 - **Paso 3 ("al menos un criterio"):** sin criterios la búsqueda lista **todos** los puestos.
 - Faltan las ramas 5.A y 5.B (CU 010 y 011).
+- El alta (CU 009) es una página propia (`/puestos/nuevo`), no un diálogo sobre la grilla.

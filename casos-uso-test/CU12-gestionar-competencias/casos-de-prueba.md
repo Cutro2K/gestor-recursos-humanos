@@ -24,13 +24,14 @@
 #### CP-12-01 · Abrir la pantalla (pasos 1 y 2)
 1. En el menú, ir a **Competencias**.
 
-**Esperado:** criterio **Nombre** (además de Código y Tipo), contadores y botón **Nueva competencia**.
+**Esperado:** criterio **Nombre** (además de Código y Tipo), los contadores **Total Competencias**,
+**Técnicas** y **Actitudinales**, y el botón **Nueva competencia**.
 
 #### CP-12-02 · Buscar por nombre (pasos 3 y 4)
 1. Nombre `cu12` → **Buscar**.
 
-**Esperado:** las 3 competencias CU12, con **código** y **nombre** (además de Tipo, Descripción y
-la acción de ver sus factores).
+**Esperado:** las 3 competencias CU12, con **Código** y **Nombre** (además de Tipo, Descripción y
+el enlace **Ver factores**). El resumen dice "3 resultados".
 
 #### CP-12-03 · Buscar sin nombre devuelve todas (paso 3)
 1. Criterios vacíos → **Buscar** (o **Limpiar**).

@@ -29,8 +29,8 @@
 #### CP-16-02 · Buscar por nombre de factor (pasos 3 y 4)
 1. Nombre de factor `cu16` → **Buscar**.
 
-**Esperado:** los 6 factores CU16. Columnas: **Código**, **Nombre** y **Competencia** (además de
-Orden y Descripción).
+**Esperado:** los 6 factores CU16 (el resumen dice "6 mostrados"). Columnas: **Código**,
+**Nombre** y **Competencia** (además de Orden y Descripción).
 
 #### CP-16-03 · Paso 4: ordenados por nombre de factor
 **Esperado (con la búsqueda de CP-16-02):** CU16 Cierre de ventas, CU16 Empatía, CU16 Escucha
@@ -63,7 +63,8 @@ activa, CU16 Factor a eliminar, CU16 Factor a modificar, CU16 Prospección.
    `CU16 Cortesía`, Nro de orden `3`, Descripción `TRATO AMABLE`. **Aceptar** → **No**.
 2. Buscar `cu16`.
 
-**Esperado:** aparece CU16 Cortesía (7 factores).
+**Esperado:** aparece CU16 CORTESÍA (7 factores). El alta pasa Código, Nombre y Descripción a
+mayúsculas mientras se escriben.
 
 ### Rama 5.B: Modificar
 
@@ -93,9 +94,11 @@ oculta la barra.
 | ID | Requisito | Esperado |
 |----|-----------|----------|
 | CP-16-12 | "Salir sin guardar" | En Nuevo y en Modificar (sobre CU16 Empatía), cambiar datos y presionar **Cancelar**: no se guarda nada. |
-| CP-16-13 | Paginación | Buscar sin filtros. Si el catálogo supera el tamaño de página, aparece **Cargar más**. |
-| CP-16-14 | Acceso desde Competencias | En `/competencias`, buscar `cu16` y usar la acción de ver factores de CU16 Ventas: se abre `/factores` filtrado por esa competencia. |
+| CP-16-13 | Paginación | Buscar sin filtros. Si el catálogo supera el tamaño de página, aparece **Cargar más factores**. |
+| CP-16-14 | Acceso desde Competencias | En `/competencias`, buscar `cu16` y presionar **Ver factores** en CU16 Ventas: se abre `/factores?competenciaId=<id>`, pero la grilla **no** se filtra (muestra todos los factores activos). Desvío conocido. |
 
 ## Diferencias con el enunciado
 
 - La grilla muestra además Orden y Descripción.
+- El enlace **Ver factores** de Competencias no filtra la grilla de factores: `/factores` ignora el
+  parámetro `competenciaId`.

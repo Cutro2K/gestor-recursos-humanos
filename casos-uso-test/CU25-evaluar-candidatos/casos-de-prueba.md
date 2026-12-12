@@ -77,8 +77,8 @@ Herrera, Luna): Apellido, Nombre, Tipo de documento, N.º de documento y Clave d
 7. **Finalizar** (paso 12).
 
 **Esperado (paso 13):** "Generando cuestionarios…" y después el diálogo "Evaluación generada" con
-"Se generaron 3 cuestionarios en estado activo. ¿Desea exportar…?" y los botones **No** y
-**Sí, exportar**. La tabla ya muestra las claves.
+"Se generaron 3 cuestionarios en estado activo. ¿Desea exportar la lista de candidatos con sus
+claves a un archivo Excel?" y los botones **No** y **Sí, exportar**. La tabla ya muestra las claves.
 
 8. **Sí, exportar** (paso 14).
 
@@ -144,6 +144,8 @@ grilla para continuar."
 **Esperado:** Ortiz sale de la grilla (5.A.1) y se puede seguir agregando (5.A.2).
 
 #### CP-25-08 · Quitar sin selección
+1. Con Ibarra en la grilla **Candidatos a evaluar** y sin tildar a nadie, presionar **Quitar**.
+
 **Esperado:** toast "No hay candidatos seleccionados – Seleccioná uno o más candidatos de la grilla
 Candidatos a evaluar para quitarlos."
 
@@ -153,7 +155,8 @@ Candidatos a evaluar para quitarlos."
 1. Agregar a **Juárez, Pedro** (2504) → **Siguiente**.
 
 **Esperado:** el diálogo "Cuestionarios activos existentes" dice "El candidato Juárez, Pedro posee
-un cuestionario activo o en proceso y no puede ser evaluado nuevamente." y tiene **Aceptar**. Al
+un cuestionario activo o en proceso y no puede ser evaluado nuevamente.", la indicación "Quitá a
+esos candidatos de la grilla Candidatos a evaluar para continuar." y el botón **Aceptar**. Al
 cerrarlo, el asistente sigue en el paso 4 (6.A.2).
 
 #### CP-25-10 · Varios candidatos
@@ -178,8 +181,8 @@ La pestaña A no genera nada (solo existe la evaluación de la pestaña B).
 **Esperado:** el diálogo "Competencias que no pueden ser evaluadas" dice que el puesto tiene
 competencias sin ningún factor con al menos 2 preguntas activas y lista **CU25 Arquitectura de
 sistemas** y **CU25 Ética profesional** (9.A.1). CU25 Planificación de proyectos **no** figura
-(su factor Cronogramas tiene 2 preguntas). **Siguiente** queda deshabilitado. Al presionar
-**Aceptar** (9.A.2) se quita la selección del puesto.
+(su factor Cronogramas tiene 2 preguntas). Al presionar **Aceptar** (9.A.2), el caso de uso
+termina y se vuelve al inicio (`/`) (9.A.3).
 
 > El caso "un puesto deja de ser evaluable por la baja de una pregunta" se prueba en el CU 023
 > (CP-23-02), con sus propios datos.
@@ -211,7 +214,7 @@ devuelve 0.
 #### CP-25-16
 1. Evaluar a **Méndez, Camila** (2507) para CU25 Coordinador de Proyectos → **Finalizar** → **No**.
 
-**Esperado:** toast "Evaluación generada – Se generaron 1 cuestionarios para CU25 Coordinador de
+**Esperado:** toast "Evaluación generada – Se generó 1 cuestionario para CU25 Coordinador de
 Proyectos.". Las claves quedan a la vista con los botones **Ir al inicio** y **Exportar a Excel**.
 La evaluación ya está guardada.
 
@@ -226,7 +229,5 @@ La evaluación ya está guardada.
 
 ## Diferencias con el enunciado
 
-- **9.A.3 ("el caso de uso finaliza y vuelve a la pantalla principal"):** al presionar Aceptar se
-  limpia la selección del puesto y el asistente sigue en el paso 8, así que se puede elegir otro puesto.
 - **Paso 11:** las claves se ven recién **después** de Finalizar, porque se generan al guardar.
 - La rama 14.A no termina el CU automáticamente: quedan las claves a la vista con **Ir al inicio**.

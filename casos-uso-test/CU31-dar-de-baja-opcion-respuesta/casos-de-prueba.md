@@ -2,7 +2,7 @@
 
 - **Actor:** consultor (`ADMIN` / `admin123`)
 - **Pantalla:** `/opciones-respuesta` → seleccionar → **Eliminar**
-- **API:** `GET /api/opciones-respuesta/{id}/en-uso`, `DELETE /api/opciones-respuesta/{id}`
+- **API:** `GET /api/opciones-respuesta/{id}/uso`, `DELETE /api/opciones-respuesta/{id}`
 - **Implementación:** completa: verifica el uso, hace la baja lógica y registra auditoría.
 
 ## Datos del seed para este CU
@@ -24,8 +24,9 @@ Para encontrarlas: en `/opciones-respuesta`, Nombre `cu31` → **Buscar**.
 #### CP-31-01 · Baja de una opción sin uso
 1. Seleccionar **CU31_SIN_USO** → **Eliminar**.
 
-**Esperado:** primero "Verificando si la opción de respuesta está en uso…" y después "Los datos de
-la opción de respuesta CU31_SIN_USO serán eliminados del sistema." con **Cancelar** y **Eliminar**.
+**Esperado:** diálogo "Dar de baja Opción de Respuesta" que primero muestra "Verificando si la
+opción de respuesta está en uso…" y después "Los datos de la opción de respuesta CU31_SIN_USO serán
+eliminados del sistema." con **Cancelar** y **Eliminar**.
 
 2. **Eliminar**.
 
@@ -47,8 +48,9 @@ SELECT accion, entidad, detalle FROM registro_auditoria ORDER BY id DESC LIMIT 1
 #### CP-31-03 · Opción usada por una pregunta activa
 1. Seleccionar **CU31_EN_USO** → **Eliminar**.
 
-**Esperado:** "La opción de respuesta CU31_EN_USO está siendo usada en la base de datos y no puede
-eliminarse." con el botón **Aceptar**. Después de **Aceptar**, la opción sigue en la grilla y en la
+**Esperado:** diálogo "No se puede eliminar la opción de respuesta" con el aviso "La opción de
+respuesta está en uso": "La opción de respuesta CU31_EN_USO está siendo usada en la base de datos y
+no puede eliminarse." y el botón **Aceptar**. Después de **Aceptar**, la opción sigue en la grilla y en la
 base `eliminada = FALSE`.
 
 ### Rama Cancelar

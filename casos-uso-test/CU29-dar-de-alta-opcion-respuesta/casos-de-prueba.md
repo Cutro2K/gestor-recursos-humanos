@@ -20,10 +20,11 @@ Cada alta exitosa crea una opción: usar `CU29_NUEVA_1`, `CU29_NUEVA_2`, … o r
 #### CP-29-01 · Alta exitosa y "No"
 1. **Nueva opción de respuesta**. Verificar **Nombre \*** (50), **Descripción \*** (1000) y la grilla
    de ítems con **Orden \*** y **Descripción \*** (150), y el botón **Agregar opción**.
-2. Nombre `cu29_nivel`, Descripción `NIVEL DE DOMINIO`, ítems 1 `BÁSICO`, 2 `INTERMEDIO`, 3 `AVANZADO` → guardar.
+2. Nombre `cu29_nivel`, Descripción `NIVEL DE DOMINIO`, ítems 1 `BÁSICO`, 2 `INTERMEDIO`, 3 `AVANZADO` (con **Agregar opción** para el tercero) → **Aceptar**.
 
-**Esperado:** "La opción CU29_NIVEL se ha creado correctamente. ¿Desea cargar otra?" con **Sí** y
-**No** (el nombre queda en mayúsculas). **No** cierra el diálogo y la opción aparece al buscar `cu29`.
+**Esperado:** el nombre se convierte a `CU29_NIVEL` mientras se escribe. Diálogo "Opción de
+respuesta registrada" con "La opción CU29_NIVEL se ha creado correctamente. ¿Desea cargar otra?" y
+los botones **No** y **Sí**. **No** cierra el diálogo y la opción aparece al buscar `cu29`.
 
 #### CP-29-02 · "Sí" a cargar otra
 1. Alta de `CU29_NUEVA_2` con ítems `A` y `B`. Responder **Sí**.
@@ -35,7 +36,8 @@ Cada alta exitosa crea una opción: usar `CU29_NUEVA_1`, `CU29_NUEVA_2`, … o r
 #### CP-29-03 · Nombre duplicado
 1. Nombre `CU29_EXISTENTE` (o `cu29_existente`), ítems `SÍ` / `NO`.
 
-**Esperado:** "Ya existe una opción de respuesta activa con el nombre 'CU29_EXISTENTE'."
+**Esperado:** el diálogo sigue abierto con el aviso "No se pudo registrar la opción de respuesta":
+"Ya existe una opción de respuesta activa con el nombre 'CU29_EXISTENTE'."
 
 #### CP-29-04 · Ítems
 | Ítems cargados | Esperado |
@@ -48,12 +50,12 @@ Cada alta exitosa crea una opción: usar `CU29_NUEVA_1`, `CU29_NUEVA_2`, … o r
 #### CP-29-05 · Obligatorios vacíos
 1. Guardar sin nombre ni descripción.
 
-**Esperado:** se marcan los dos campos obligatorios.
+**Esperado:** "El nombre es obligatorio." y "La descripción es obligatoria."
 
 ### Requerimientos especiales
 
 | ID | Requisito | Esperado |
 |----|-----------|----------|
-| CP-29-06 | Longitudes | Nombre > 50, descripción > 1000 o ítem > 150: se rechaza. |
+| CP-29-06 | Longitudes | Nombre, descripción e ítems no aceptan más de 50, 1000 y 150 caracteres. |
 | CP-29-07 | Mayúsculas | `cu29_minus` se guarda como `CU29_MINUS`. |
 | CP-29-08 | Cancelar | Cargar `CU29_CANCELADA` → **Cancelar**: no se crea. |
