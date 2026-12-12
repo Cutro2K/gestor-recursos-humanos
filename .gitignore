@@ -20,7 +20,6 @@ api/logs/
 .env*
 
 # Local agent instructions
-/AGENTS.md
 /frontend/AGENTS.md
 /.scratch/
 /GLOSSARY.md
