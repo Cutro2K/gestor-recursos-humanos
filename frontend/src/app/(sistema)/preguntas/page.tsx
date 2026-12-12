@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { EliminarPreguntaModal } from "@/components/preguntas/eliminar-pregunta-modal";
+import { NuevaPreguntaModal } from "@/components/preguntas/nueva-pregunta-modal";
+import { BarraSeleccion } from "@/components/ui/barra-seleccion";
 import { ApiError } from "@/service/api";
 import {
   Competencia,
@@ -135,22 +136,10 @@ export default function PreguntasPage() {
 
   const preguntaSeleccionada = preguntas.find((p) => p.id === seleccionadaId) ?? null;
 
-  /** CU 20: MODIFICAR / ELIMINAR sin selección muestran el error de la especificación. */
-  const exigirSeleccion = (): ListadoPregunta | null => {
-    if (!preguntaSeleccionada) {
-      toast({ title: "Debe seleccionar una pregunta de la grilla para continuar." });
-      return null;
-    }
-    return preguntaSeleccionada;
-  };
-
+  // MODIFICAR / ELIMINAR solo se muestran con una pregunta seleccionada (barra de selección),
+  // así que no hace falta el aviso de "debe seleccionar una pregunta" del CU 20.
   const handleModificar = () => {
-    const pregunta = exigirSeleccion();
-    if (pregunta) router.push(`/preguntas/${pregunta.id}/editar`);
-  };
-
-  const handleEliminar = () => {
-    if (exigirSeleccion()) setModalEliminarAbierto(true);
+    if (preguntaSeleccionada) router.push(`/preguntas/${preguntaSeleccionada.id}/editar`);
   };
 
   return (
@@ -161,15 +150,7 @@ export default function PreguntasPage() {
           <p className="text-sm opacity-75">Consultá, filtrá y administrá el banco de preguntas por factor.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" onClick={handleModificar}>
-            Modificar
-          </Button>
-          <Button type="button" variant="destructive" onClick={handleEliminar}>
-            Eliminar
-          </Button>
-          <Link href="/preguntas/nueva">
-            <Button>Nueva pregunta</Button>
-          </Link>
+          <NuevaPreguntaModal onCreada={() => cargarPreguntas(pagina)} />
         </div>
       </div>
 
@@ -248,77 +229,93 @@ export default function PreguntasPage() {
       </Surface>
 
       {/* Tabla paginada */}
-      <Surface className="overflow-x-auto p-4">
-        {cargando ? (
-          <div className="flex justify-center py-8">
-            <Spinner />
-          </div>
-        ) : preguntas.length === 0 ? (
-          <p className="py-8 text-center text-sm opacity-75">
-            No se encontraron preguntas con los filtros seleccionados.
-          </p>
-        ) : (
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-[var(--ui-border)]">
-                <th className="px-3 py-2 font-semibold">Sel</th>
-                <th className="px-3 py-2 font-semibold">Nombre</th>
-                <th className="px-3 py-2 font-semibold">Enunciado</th>
-                <th className="px-3 py-2 font-semibold">Competencia</th>
-                <th className="px-3 py-2 font-semibold">Factor</th>
-                <th className="px-3 py-2 font-semibold">Opción de Respuesta</th>
-                <th className="px-3 py-2 font-semibold">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {preguntas.map((p) => (
-                <tr
-                  key={p.id}
-                  onClick={() => setSeleccionadaId(p.id)}
-                  className={`cursor-pointer border-b border-[var(--ui-border)] last:border-b-0 ${
-                    seleccionadaId === p.id ? "bg-[var(--ui-surface-muted,rgba(59,130,246,0.08))]" : ""
-                  }`}
-                >
-                  <td className="px-3 py-2">
-                    <input
-                      type="radio"
-                      name="pregunta-seleccionada"
-                      aria-label={`Seleccionar ${p.nombre}`}
-                      checked={seleccionadaId === p.id}
-                      onChange={() => setSeleccionadaId(p.id)}
-                    />
-                  </td>
-                  <td className="px-3 py-2 font-medium">{p.nombre}</td>
-                  <td className="px-3 py-2">{p.enunciado}</td>
-                  <td className="px-3 py-2">{p.nombreCompetencia}</td>
-                  <td className="px-3 py-2">{p.nombreFactor}</td>
-                  <td className="px-3 py-2">{p.nombreOpcionRespuesta}</td>
-                  <td className="px-3 py-2">{p.activa ? "Activa" : "Inactiva"}</td>
+      {/* padding="none": la barra de selección va pegada al borde inferior del Surface. */}
+      <Surface padding="none">
+        <div className="overflow-x-auto p-4">
+          {cargando ? (
+            <div className="flex justify-center py-8">
+              <Spinner />
+            </div>
+          ) : preguntas.length === 0 ? (
+            <p className="py-8 text-center text-sm opacity-75">
+              No se encontraron preguntas con los filtros seleccionados.
+            </p>
+          ) : (
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--ui-border)]">
+                  <th className="px-3 py-2 font-semibold">Sel</th>
+                  <th className="px-3 py-2 font-semibold">Nombre</th>
+                  <th className="px-3 py-2 font-semibold">Enunciado</th>
+                  <th className="px-3 py-2 font-semibold">Competencia</th>
+                  <th className="px-3 py-2 font-semibold">Factor</th>
+                  <th className="px-3 py-2 font-semibold">Opción de Respuesta</th>
+                  <th className="px-3 py-2 font-semibold">Estado</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+              </thead>
+              <tbody>
+                {preguntas.map((p) => (
+                  <tr
+                    key={p.id}
+                    onClick={() => setSeleccionadaId(p.id)}
+                    className={`cursor-pointer border-b border-[var(--ui-border)] last:border-b-0 ${
+                      seleccionadaId === p.id ? "bg-[var(--ui-surface-muted,rgba(59,130,246,0.08))]" : ""
+                    }`}
+                  >
+                    <td className="px-3 py-2">
+                      <input
+                        type="radio"
+                        name="pregunta-seleccionada"
+                        aria-label={`Seleccionar ${p.nombre}`}
+                        checked={seleccionadaId === p.id}
+                        onChange={() => setSeleccionadaId(p.id)}
+                      />
+                    </td>
+                    <td className="px-3 py-2 font-medium">{p.nombre}</td>
+                    <td className="px-3 py-2">{p.enunciado}</td>
+                    <td className="px-3 py-2">{p.nombreCompetencia}</td>
+                    <td className="px-3 py-2">{p.nombreFactor}</td>
+                    <td className="px-3 py-2">{p.nombreOpcionRespuesta}</td>
+                    <td className="px-3 py-2">{p.activa ? "Activa" : "Inactiva"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
 
-        <div className="mt-4 flex items-center justify-between border-t border-[var(--ui-border)] pt-3 text-sm">
-          <span>Página {pagina + 1}</span>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              disabled={pagina === 0 || cargando}
-              onClick={() => cargarPreguntas(pagina - 1)}
-            >
-              Anterior
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={!hayMas || cargando}
-              onClick={() => cargarPreguntas(pagina + 1)}
-            >
-              Siguiente
-            </Button>
+          <div className="mt-4 flex items-center justify-between border-t border-[var(--ui-border)] pt-3 text-sm">
+            <span>Página {pagina + 1}</span>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                disabled={pagina === 0 || cargando}
+                onClick={() => cargarPreguntas(pagina - 1)}
+              >
+                Anterior
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={!hayMas || cargando}
+                onClick={() => cargarPreguntas(pagina + 1)}
+              >
+                Siguiente
+              </Button>
+            </div>
           </div>
         </div>
+
+        <BarraSeleccion
+          visible={preguntaSeleccionada !== null && !cargando}
+          etiqueta="Acciones sobre la pregunta seleccionada"
+          onLimpiar={() => setSeleccionadaId(null)}
+        >
+          <Button type="button" variant="secondary" onClick={handleModificar}>
+            Modificar
+          </Button>
+          <Button type="button" variant="destructive" onClick={() => setModalEliminarAbierto(true)}>
+            Eliminar
+          </Button>
+        </BarraSeleccion>
       </Surface>
 
       <EliminarPreguntaModal
