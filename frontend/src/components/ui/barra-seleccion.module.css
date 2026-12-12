@@ -1,0 +1,25 @@
+.clip {
+  overflow: hidden;
+  /* Es lo último del Surface (rounded-2xl, borde de 1px): sin esto, el fondo de la barra
+     tapa las esquinas redondeadas de abajo. */
+  border-bottom-left-radius: calc(var(--radius-2xl, 1rem) - 1px);
+  border-bottom-right-radius: calc(var(--radius-2xl, 1rem) - 1px);
+}
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--ui-border);
+  background: color-mix(in srgb, var(--ui-accent) 4%, var(--ui-surface));
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
