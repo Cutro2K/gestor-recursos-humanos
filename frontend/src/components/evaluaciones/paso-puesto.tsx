@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
 import { Button, Modal, Stack, Surface } from "react-ui-lib";
@@ -42,10 +41,9 @@ type PasoPuestoProps = {
 /**
  * Pasos 7 a 10 del CU 25: el actor elige la función o puesto (nombre y empresa) y el sistema
  * muestra sus competencias con la ponderación requerida. Si alguna no puede evaluarse (9.A),
- * informa cuáles y el caso de uso finaliza.
+ * informa cuáles y, al aceptar, se deselecciona el puesto para que el actor elija otro.
  */
 export function PasoPuesto({ encabezado, puestoInicial, onVolver, onSiguiente }: PasoPuestoProps) {
-  const router = useRouter();
   const reducirMovimiento = useReducedMotion();
   const [puestos, setPuestos] = useState<Puesto[]>([]);
   const [cargandoPuestos, setCargandoPuestos] = useState(true);
@@ -242,13 +240,13 @@ export function PasoPuesto({ encabezado, puestoInicial, onVolver, onSiguiente }:
 
       <Modal
         open={noEvaluables.length > 0}
-        onOpenChange={() => router.push("/")}
+        onOpenChange={() => elegirPuesto("")}
         closeOnEscape={false}
         closeOnOutsideClick={false}
         showCloseButton={false}
         title="Competencias que no pueden ser evaluadas"
         description={`La función o puesto ${puesto?.nombre ?? ""} tiene competencias sin ningún factor con al menos 2 preguntas activas, así que los candidatos no pueden ser evaluados.`}
-        actions={<Button onClick={() => router.push("/")}>Aceptar</Button>}
+        actions={<Button onClick={() => elegirPuesto("")}>Aceptar</Button>}
       >
         <ul className={styles.listaNombres}>
           {noEvaluables.map((c) => (
