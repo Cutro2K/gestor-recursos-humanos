@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button, Spinner, Stack, Surface, TextField } from "react-ui-lib";
 import { CriteriosBusqueda } from "@/components/ui/criterios-busqueda";
 import type { CriterioAplicado } from "@/components/ui/criterios-busqueda";
@@ -10,6 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { listarPuestosCatalogo } from "@/service/puestos";
 import type { FiltrosPuestos, Puesto } from "@/service/puestos";
+import { AltaPuestoModal } from "./alta-puesto-modal";
 import { LIMITES_PUESTO, formatearPonderacion } from "./puesto-validation";
 import styles from "./puestos.module.css";
 
@@ -37,7 +37,7 @@ function tieneFiltros(filtros: FiltrosPuestos) {
 
 /** Listado de puestos con criterios de búsqueda (contiene) y acceso al alta (CU 09). */
 export function PuestosPanel() {
-  const router = useRouter();
+  const [altaAbierta, setAltaAbierta] = useState(false);
   const [borrador, setBorrador] = useState<Required<FiltrosPuestos>>(FILTROS_INICIALES);
   const [consulta, setConsulta] = useState({ filtros: FILTROS_INICIALES, revision: 0 });
   const [puestos, setPuestos] = useState<Puesto[]>([]);
@@ -91,7 +91,7 @@ export function PuestosPanel() {
     aplicar({ ...consulta.filtros, [criterio]: "" });
   }
 
-  const irAlAlta = () => router.push("/puestos/nuevo");
+  const irAlAlta = () => setAltaAbierta(true);
   const hayFiltrosAplicados = tieneFiltros(consulta.filtros);
 
   const aplicados: CriterioAplicado[] = (Object.keys(ETIQUETAS) as Criterio[])
@@ -109,6 +109,8 @@ export function PuestosPanel() {
 
   return (
     <Stack gap="lg" layout={false}>
+      <AltaPuestoModal open={altaAbierta} onOpenChange={setAltaAbierta} onCreado={recargar} />
+
       <PageHeader
         eyebrow="Catálogos"
         title="Puestos"
