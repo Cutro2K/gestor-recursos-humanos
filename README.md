@@ -159,6 +159,8 @@ cd api
 ./mvnw test
 ```
 
+Al terminar, JaCoCo deja el reporte de cobertura en `api/target/site/jacoco/index.html` (ver [sección 5](#5-cobertura-de-tests-unitarios-en-la-capa-de-servicio-requisito-10)).
+
 ### Patrones de diseño (Requisito 7)
 
 Además del patrón DAO (`dao/` con interfaces e implementaciones en `dao/impl/`), el backend aplica estos patrones. El diagrama de clases está en `diagramas/02 - Diagramas de Clases/vista_7_patrones_diseno.puml` (y `.png`).
@@ -364,3 +366,59 @@ A continuación se listan los Casos de Uso implementados y sus respectivos endpo
 
 El contrato de los endpoints de candidatos y ejemplos con `curl` están en
 [api/docs/cu06-csv.md](api/docs/cu06-csv.md#endpoints-http).
+
+---
+
+## 5. Cobertura de tests unitarios en la capa de servicio (Requisito 10)
+
+> *"El código deberá tener como mínimo un 80% de cobertura en 3 archivos diferentes con tests unitarios en la capa de servicio."*
+
+La cobertura se mide con **JaCoCo** (`jacoco-maven-plugin` 0.8.14, configurado en `api/pom.xml`). El plugin instrumenta la JVM mientras corren los tests y, al terminar la fase `test`, genera el reporte en `api/target/site/jacoco/index.html`.
+
+### Cómo reproducir la medición
+
+Para medir **solo los tests unitarios de la capa de servicio** (se excluyen los `*IntegrationTests`, que levantan base de datos):
+
+```bash
+cd api
+./mvnw test -Dtest='com/deso/api/service/**/*Tests,!*IntegrationTests' -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+Luego abrir `api/target/site/jacoco/com.deso.api.service/index.html` en el navegador. Para la suite completa alcanza con `./mvnw test`; el reporte se genera igual.
+
+### Archivos que cumplen el requisito
+
+Los tres archivos elegidos como evidencia se prueban con **JUnit 5 + Mockito** (`@ExtendWith(MockitoExtension.class)`, con los DAO reemplazados por `@Mock`), de modo que la cobertura proviene exclusivamente de tests unitarios:
+
+| Archivo de servicio | Clase de test | Tests | Líneas cubiertas | Ramas cubiertas |
+| :--- | :--- | :---: | :---: | :---: |
+| `service/GestorEvaluacion.java` (CU 25) | `GestorEvaluacionTests` | 17 | 201 / 203 — **99,0 %** | 52 / 58 — **89,7 %** |
+| `service/GestorCuestionario.java` (CU 26) | `GestorCuestionarioTests` | 18 | 115 / 118 — **97,5 %** | 37 / 44 — **84,1 %** |
+| `service/GestorPreguntas.java` (CU 20–23) | `GestorPreguntasTests` | 30 | 135 / 135 — **100,0 %** | 54 / 58 — **93,1 %** |
+
+Los tres superan el 80 % tanto en líneas como en ramas.
+
+### Resto de la capa de servicio
+
+El requisito pide tres archivos, pero la mayoría de los servicios también lo superan:
+
+| Archivo de servicio | Líneas cubiertas | Ramas cubiertas |
+| :--- | :---: | :---: |
+| `GestorFactores` (CU 16–19) | 100,0 % | 97,2 % |
+| `GestorReportes` (CU 28) | 99,2 % | 100,0 % |
+| `GestorPuestos` (CU 08–09) | 98,4 % | 80,8 % |
+| `GestorOpcionesRespuesta` (CU 24, 29) | 98,3 % | 83,3 % |
+| `GestorCompetencias` (CU 12–13) | 97,8 % | 70,0 % |
+| `GestorCandidatos` (CU 06) | 95,4 % | 92,3 % |
+| `cuestionario/CuestionarioBuilder` (patrón Builder) | 98,4 % | 90,9 % |
+| `puntaje/PuntajePromedio` (patrón Strategy) | 100,0 % | 100,0 % |
+| `planilla/PlanillaXlsAdapter` (patrón Adapter) | 94,4 % | 100,0 % |
+| `GestorAutenticacion` (CU 01) | 66,2 % | 41,7 % |
+
+**Total de `com.deso.api.service` y sus subpaquetes:** 96,2 % de líneas (1277 / 1327), 95,3 % de instrucciones y 83,9 % de ramas.
+
+### Evidencia
+
+Corrida del 12/12/2026 sobre la rama `develop` (con los tests de #35), ejecutando solo los tests unitarios de servicio: **214 tests en 14 clases, 0 fallos, 0 errores**.
+
+![Reporte de JaCoCo del paquete com.deso.api.service](api/docs/cobertura/jacoco-servicios.png)
