@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Modal, Select, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import { Button, Modal, Select, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import { PageHeader } from "@/components/ui/page-header";
 import { Paginacion } from "@/components/ui/paginacion";
+import { Tabla, TablaCargando, TablaVacia } from "@/components/ui/tabla/tabla";
 import { contarPaginasSiguientes, filasAConsultar } from "@/components/ui/paginas-visibles";
 import { ApiError } from "@/service/api";
 import {
@@ -188,23 +190,26 @@ export default function PreguntasPage() {
 
   return (
     <Stack gap="lg">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Gestión de Preguntas</h1>
-          <p className="text-sm opacity-75">Consultá, filtrá y administrá el banco de preguntas por factor.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/preguntas/nueva">
-            <Button>Nueva pregunta</Button>
-          </Link>
-          <Button type="button" variant="secondary" onClick={() => setConfirmarSalirAbierto(true)}>
-            Salir
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Catálogos"
+        title="Gestión de Preguntas"
+        description="Consultá, filtrá y administrá el banco de preguntas por factor."
+        actions={
+          <>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/preguntas/nueva">
+                <Button>Nueva pregunta</Button>
+              </Link>
+              <Button type="button" variant="secondary" onClick={() => setConfirmarSalirAbierto(true)}>
+                Salir
+              </Button>
+            </div>
+          </>
+        }
+      />
 
       {/* Filtros */}
-      <Surface className="p-4">
+      <Surface bordered className="p-4">
         <form onSubmit={handleBuscar} className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <Select
             label="Competencia"
@@ -251,67 +256,35 @@ export default function PreguntasPage() {
       </Surface>
 
       {/* Tabla paginada */}
-      <Surface className="overflow-x-auto p-4">
+      <Surface bordered layout={false} className="overflow-x-auto p-4">
         <div ref={listaRef} style={{ minHeight: altoMinimoLista }}>
           {cargando && preguntas.length === 0 ? (
-            <div className="flex justify-center py-8">
-              <Spinner />
-            </div>
+            <TablaCargando texto="Cargando preguntas…" />
           ) : preguntas.length === 0 ? (
-            <p className="py-8 text-center text-sm opacity-75">
-              {MENSAJE_SIN_RESULTADOS}
-            </p>
+            <TablaVacia titulo="Sin resultados" descripcion={MENSAJE_SIN_RESULTADOS} />
           ) : (
-            // Mientras carga otra página se mantiene la grilla atenuada con el spinner encima.
-            <div className="relative" aria-busy={cargando}>
-              <table
-                className={`w-full border-collapse text-left text-sm transition-opacity ${cargando ? "opacity-40" : ""}`}
-              >
-                <thead>
-                  <tr className="border-b border-[var(--ui-border)]">
-                    <th className="px-3 py-2 font-semibold">Sel</th>
-                    <th className="px-3 py-2 font-semibold">Competencia</th>
-                    <th className="px-3 py-2 font-semibold">Factor</th>
-                    <th className="px-3 py-2 font-semibold">Pregunta</th>
-                    <th className="px-3 py-2 font-semibold">Enunciado</th>
-                    <th className="px-3 py-2 font-semibold">Opción de Respuesta</th>
-                    <th className="px-3 py-2 font-semibold">Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preguntas.map((p) => (
-                    <tr
-                      key={p.id}
-                      onClick={() => setSeleccionadaId(p.id)}
-                      className={`cursor-pointer border-b border-[var(--ui-border)] last:border-b-0 ${
-                        seleccionadaId === p.id ? "bg-[var(--ui-surface-muted,rgba(59,130,246,0.08))]" : ""
-                      }`}
-                    >
-                      <td className="px-3 py-2">
-                        <input
-                          type="radio"
-                          name="pregunta-seleccionada"
-                          aria-label={`Seleccionar ${p.nombre}`}
-                          checked={seleccionadaId === p.id}
-                          onChange={() => setSeleccionadaId(p.id)}
-                        />
-                      </td>
-                      <td className="px-3 py-2">{p.nombreCompetencia}</td>
-                      <td className="px-3 py-2">{p.nombreFactor}</td>
-                      <td className="px-3 py-2 font-medium">{p.nombre}</td>
-                      <td className="px-3 py-2">{p.enunciado}</td>
-                      <td className="px-3 py-2">{p.nombreOpcionRespuesta}</td>
-                      <td className="px-3 py-2">{p.activa ? "Activa" : "Inactiva"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {cargando && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <Spinner />
-                </div>
-              )}
-            </div>
+            <Tabla
+              etiqueta="Listado de preguntas"
+              descripcion="Preguntas del banco."
+              filas={preguntas}
+              claveFila={(p) => p.id}
+              cargando={cargando}
+              seleccion={{
+                encabezado: "Sel",
+                seleccionada: seleccionadaId,
+                onSeleccionar: (clave) => setSeleccionadaId(typeof clave === "number" ? clave : null),
+                etiqueta: (p) => `Seleccionar ${p.nombre}`,
+                permitirDeseleccionar: false,
+              }}
+              columnas={[
+                { id: "competencia", encabezado: "Competencia", celda: (p) => p.nombreCompetencia },
+                { id: "factor", encabezado: "Factor", celda: (p) => p.nombreFactor },
+                { id: "pregunta", encabezado: "Pregunta", tipo: "principal", celda: (p) => p.nombre },
+                { id: "enunciado", encabezado: "Enunciado", tipo: "largo", celda: (p) => p.enunciado },
+                { id: "opcion", encabezado: "Opción de respuesta", celda: (p) => p.nombreOpcionRespuesta },
+                { id: "estado", encabezado: "Estado", tipo: "estado", celda: (p) => (p.activa ? "Activa" : "Inactiva") },
+              ]}
+            />
           )}
         </div>
 

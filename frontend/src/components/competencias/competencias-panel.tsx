@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Button, RadioGroup, Spinner, Stack, Surface, TextField } from "react-ui-lib";
+import { Button, RadioGroup, Stack, Surface, TextField } from "react-ui-lib";
 import { CriteriosBusqueda } from "@/components/ui/criterios-busqueda";
 import type { CriterioAplicado } from "@/components/ui/criterios-busqueda";
 import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/components/ui/page-header";
+import { Tabla, TablaCargando, TablaVacia } from "@/components/ui/tabla/tabla";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { listarCompetencias, obtenerTotalesCompetencias } from "@/service/competencias";
 import type {
@@ -247,89 +248,73 @@ export function CompetenciasPanel() {
         }
       />
 
-      {cargando && competencias.length === 0 ? (
-        <Surface bordered style={{ minHeight: "220px", display: "grid", placeItems: "center" }}>
-          <Stack align="center" gap="sm">
-            <Spinner size="lg" />
-            <p style={{ color: "var(--ui-muted)", fontSize: "0.875rem" }}>Cargando catálogo de competencias…</p>
-          </Stack>
-        </Surface>
-      ) : competencias.length === 0 ? (
-        <Surface bordered layout={false} className={styles.emptyState}>
-          <div className={styles.emptyIcon}>
-            <Icon name="target" width="28" height="28" />
-          </div>
-          <h3 style={{ fontSize: "1.1rem", fontWeight: 600 }}>No se encontraron competencias</h3>
-          <p style={{ color: "var(--ui-muted)", maxWidth: "400px", fontSize: "0.875rem" }}>
-            {hayFiltrosAplicados
-              ? "No se encontraron resultados para los criterios ingresados."
-              : "Todavía no se dieron de alta competencias en el sistema."}
-          </p>
-          {hayFiltrosAplicados ? (
-            <Button variant="secondary" onClick={handleLimpiar}>
-              Limpiar filtros
-            </Button>
-          ) : (
-            <AltaCompetenciaModal onCreada={recargar} />
-          )}
-        </Surface>
-      ) : (
-        <div className={styles.tableScroll} data-cargando={cargando} aria-busy={cargando}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th style={{ width: "130px" }}>Código</th>
-                <th>Nombre</th>
-                <th style={{ width: "140px" }}>Tipo</th>
-                <th>Descripción</th>
-                <th style={{ width: "130px", textAlign: "right" }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {competencias.map((comp) => (
-                <tr key={comp.id}>
-                  <td>
-                    <span className={styles.codeBadge}>{comp.codigo}</span>
-                  </td>
-                  <td>
-                    <span className={styles.competenciaNombre}>{comp.nombre}</span>
-                  </td>
-                  <td>
-                    <span
-                      className={`${styles.badge} ${
-                        comp.tipo === "TECNICA" ? styles.badgeTecnica : styles.badgeActitudinal
-                      }`}
-                    >
-                      {comp.tipo === "TECNICA" ? "Técnica" : "Actitudinal"}
-                    </span>
-                  </td>
-                  <td>
-                    <div className={styles.competenciaDesc}>
-                      {comp.descripcion || <span style={{ opacity: 0.5, fontStyle: "italic" }}>Sin descripción</span>}
-                    </div>
-                  </td>
-                  <td style={{ textAlign: "right" }}>
-                    <Link
-                      href={`/factores?competenciaId=${comp.id}`}
-                      style={{
-                        color: "var(--ui-accent)",
-                        fontSize: "0.825rem",
-                        fontWeight: 600,
-                        textDecoration: "none",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px",
-                      }}
-                    >
-                      Ver factores <Icon name="arrow" width="14" height="14" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Surface bordered padding="none" layout={false}>
+        {cargando && competencias.length === 0 ? (
+          <TablaCargando texto="Cargando catálogo de competencias…" />
+        ) : competencias.length === 0 ? (
+          <TablaVacia
+            icono="target"
+            titulo="No se encontraron competencias"
+            descripcion={
+              hayFiltrosAplicados
+                ? "No se encontraron resultados para los criterios ingresados."
+                : "Todavía no se dieron de alta competencias en el sistema."
+            }
+          >
+            {hayFiltrosAplicados ? (
+              <Button variant="secondary" onClick={handleLimpiar}>
+                Limpiar filtros
+              </Button>
+            ) : (
+              <AltaCompetenciaModal onCreada={recargar} />
+            )}
+          </TablaVacia>
+        ) : (
+          <Tabla
+            className="m-4"
+            etiqueta="Listado de competencias"
+            descripcion="Competencias del catálogo."
+            filas={competencias}
+            claveFila={(comp) => comp.id}
+            cargando={cargando}
+            columnas={[
+              { id: "codigo", encabezado: "Código", tipo: "codigo", celda: (comp) => comp.codigo },
+              { id: "nombre", encabezado: "Nombre", tipo: "principal", celda: (comp) => comp.nombre },
+              {
+                id: "tipo",
+                encabezado: "Tipo",
+                tipo: "estado",
+                celda: (comp) => (
+                  <span
+                    className={`${styles.badge} ${
+                      comp.tipo === "TECNICA" ? styles.badgeTecnica : styles.badgeActitudinal
+                    }`}
+                  >
+                    {comp.tipo === "TECNICA" ? "Técnica" : "Actitudinal"}
+                  </span>
+                ),
+              },
+              {
+                id: "descripcion",
+                encabezado: "Descripción",
+                tipo: "largo",
+                celda: (comp) =>
+                  comp.descripcion || <span className={styles.sinDescripcion}>Sin descripción</span>,
+              },
+              {
+                id: "acciones",
+                encabezado: "Acciones",
+                tipo: "accion",
+                celda: (comp) => (
+                  <Link href={`/factores?competenciaId=${comp.id}`} className={styles.enlaceFactores}>
+                    Ver factores <Icon name="arrow" width="14" height="14" />
+                  </Link>
+                ),
+              },
+            ]}
+          />
+        )}
+      </Surface>
     </Stack>
   );
 }
