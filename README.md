@@ -79,6 +79,16 @@ docker compose up -d
   docker compose up -d
   ```
   *(El flag `-v` elimina el volumen persistente de PostgreSQL, forzando la re-ejecución de los scripts de seed).*
+* **Recargar solo el seed, con el contenedor ya creado** (vuelve todos los datos al estado inicial; el script vacía las tablas antes de insertar):
+  ```bash
+  docker exec -i gestor-recursos-humanos-postgres-1 psql -U postgres -d deso_db -v ON_ERROR_STOP=1 < db/02-data.sql
+  ```
+
+#### Datos de prueba por caso de uso
+
+El seed `db/02-data.sql` arma **un juego de datos propio para cada caso de uso** (códigos `C<nn>-…`, nombres que empiezan con `CU<nn> `, claves de cuestionario `CU<nn>…`), así que las pruebas de un CU no afectan a las de otro. Los consultores son comunes a todos: `ADMIN` / `admin123` (activo) y `CONSULTOR2` / `pass456` (inactivo en la base).
+
+En [`casos-uso-test/`](casos-uso-test/README.md) hay un plan de prueba manual por cada caso de uso implementado, con el flujo principal, las ramas alternativas, los datos del seed que hay que usar en cada paso y las diferencias conocidas con el enunciado.
 
 ### Opción Alternativa: Instalación Manual de PostgreSQL (Sin Docker)
 
@@ -250,8 +260,8 @@ const competencias = await apiRequest<Competencia[]>("/competencias");
 Desde `frontend/`, ejecutá `npm test` para verificar JSON, errores HTTP, respuestas
 vacías, carga de archivos y cancelación sin necesitar el backend; `npm run lint`
 y `npm run build` validan el frontend. Para probar la API real, Spring Boot debe
-estar iniciado y permitir CORS desde el origen del frontend (configuración prevista
-en PBI-02).
+estar iniciado; la API ya permite CORS desde `http://localhost:3000`
+(`api/src/main/java/com/deso/api/config/WebConfig.java`).
 
 ### Inicio de sesión (CU-01)
 
@@ -338,31 +348,58 @@ A continuación se listan los Casos de Uso implementados y sus respectivos endpo
 
 | Caso de Uso | Método HTTP | Endpoint | Descripción |
 | :--- | :---: | :--- | :--- |
-| **CU 01:** Autenticar consultor | `POST` | `/api/auth/consultor` | Valida usuario y contraseña de un consultor. |
+| **CU 01:** Autenticar consultor | `POST` | `/api/auth/consultor` | Valida usuario y contraseña de un consultor (LDAP + tabla `consultor`). |
 | **CU 01:** Autenticar candidato | `POST` | `/api/auth/candidato` | Valida tipo y número de documento y la clave del cuestionario. |
+| **CU 01:** Refrescar sesión | `POST` | `/api/auth/refresco` | Emite un nuevo token de acceso a partir del token de refresco. |
+| **CU 01:** Cerrar sesión | `POST` | `/api/auth/logout` | Invalida la sesión actual. |
+| **CU 01:** Claves públicas | `GET` | `/api/auth/jwks.json` | Claves públicas (JWKS) para verificar los tokens. |
 | **CU 06:** Previsualizar candidatos | `POST` | `/api/candidatos/previsualizar` | Recibe el CSV multipart y clasifica las filas sin guardar cambios. |
 | **CU 06:** Importar candidatos | `POST` | `/api/candidatos/importar` | Confirma el CSV multipart, importa filas válidas e informa rechazos. |
-| **CU 25:** Listar candidatos | `GET` | `/api/candidatos` | Lista candidatos activos con filtros y paginación por cursor. |
-| **CU 08 / CU 09:** Listar puestos | `GET` | `/api/puestos` | Lista puestos activos con sus competencias y filtros opcionales. |
-| **CU 09:** Consultar puesto | `GET` | `/api/puestos/{id}` | Obtiene el detalle de un puesto activo con sus competencias. |
+| **CU 06 / CU 25:** Listar candidatos | `GET` | `/api/candidatos` | Lista candidatos activos con filtros y paginación por cursor. |
+| **CU 08:** Listar puestos | `GET` | `/api/puestos` | Lista puestos activos con sus competencias (filtros código, nombre y empresa). |
+| **CU 08:** Consultar puesto | `GET` | `/api/puestos/{id}` | Detalle de un puesto activo con sus competencias. |
 | **CU 09:** Dar de alta puesto | `POST` | `/api/puestos` | Registra un nuevo puesto con sus características. |
+| **CU 12:** Listar competencias | `GET` | `/api/competencias` | Lista competencias con filtros (nombre, código y tipo). |
+| **CU 12:** Totales de competencias | `GET` | `/api/competencias/totales` | Total de competencias, técnicas y actitudinales. |
+| **CU 12:** Consultar competencia | `GET` | `/api/competencias/{id}` | Detalle de una competencia. |
 | **CU 13:** Dar de alta competencia | `POST` | `/api/competencias` | Registra una nueva competencia. |
+| **CU 16:** Listar factores | `GET` | `/api/factores` | Lista factores activos con filtros (nombre de factor y de competencia) y paginación. |
+| **CU 16:** Consultar factor | `GET` | `/api/factores/{id}` | Detalle de un factor. |
+| **CU 16 / CU 20:** Factores de una competencia | `GET` | `/api/factores/competencia/{competenciaId}` | Factores activos de una competencia, ordenados por número de orden. |
 | **CU 17:** Dar de alta factor | `POST` | `/api/factores` | Registra un nuevo factor asociado a una competencia. |
-| **CU 20:** Gestionar preguntas | `GET` | `/api/preguntas` | Lista y filtra las preguntas registradas. |
+| **CU 18:** Modificar factor | `PUT` | `/api/factores/{id}` | Actualiza competencia, nombre, orden y descripción de un factor. |
+| **CU 19:** Dar de baja factor | `DELETE` | `/api/factores/{id}` | Baja lógica de un factor. |
+| **CU 20:** Gestionar preguntas | `GET` | `/api/preguntas` | Lista y filtra las preguntas (competencia, factor, nombre, estado) con paginación. |
+| **CU 22 / CU 23:** Consultar pregunta | `GET` | `/api/preguntas/{id}` | Detalle de una pregunta con sus ponderaciones. |
 | **CU 21:** Dar de alta pregunta | `POST` | `/api/preguntas` | Crea una nueva pregunta para un factor. |
 | **CU 22:** Modificar pregunta | `PUT` | `/api/preguntas/{id}` | Actualiza los datos de una pregunta existente. |
-| **CU 23:** Dar de baja pregunta | `DELETE` | `/api/preguntas/{id}` | Realiza la baja de una pregunta. |
-| **CU 24:** Gestionar opciones de respuestas | `GET` | `/api/opciones-respuesta` | Lista las opciones de respuesta disponibles. |
-| **CU 29:** Dar de alta opción de respuesta | `POST` | `/api/opciones-respuesta` | Crea un nuevo conjunto de opciones de respuesta. |
-| **CU 25:** Evaluar candidatos | `POST` | `/api/evaluaciones` | Inicia la evaluación y genera cuestionarios para candidatos. |
+| **CU 23:** Dar de baja pregunta | `DELETE` | `/api/preguntas/{id}` | Baja lógica de una pregunta, con registro de auditoría. |
+| **CU 24:** Gestionar opciones de respuesta | `GET` | `/api/opciones-respuesta` | Lista las opciones de respuesta activas (filtro por nombre). |
+| **CU 24:** Consultar opción de respuesta | `GET` | `/api/opciones-respuesta/{id}` | Detalle de una opción con sus ítems. |
+| **CU 24 / CU 31:** Verificar uso | `GET` | `/api/opciones-respuesta/{id}/uso` | Indica si alguna pregunta activa usa la opción. |
+| **CU 29:** Dar de alta opción de respuesta | `POST` | `/api/opciones-respuesta` | Crea una nueva opción de respuesta con sus ítems. |
+| **CU 30:** Modificar opción de respuesta | `PUT` | `/api/opciones-respuesta/{id}` | Actualiza la descripción y los ítems (sin altas ni bajas de ítems). |
+| **CU 31:** Dar de baja opción de respuesta | `DELETE` | `/api/opciones-respuesta/{id}` | Baja lógica de una opción sin uso, con registro de auditoría. |
+| **CU 25:** Verificar candidatos | `POST` | `/api/evaluaciones/verificacion-candidatos` | Rechaza a los candidatos con cuestionarios activos o en proceso. |
+| **CU 25:** Puestos evaluables | `GET` | `/api/evaluaciones/puestos` | Funciones o puestos que se pueden elegir para evaluar. |
+| **CU 25:** Competencias del puesto | `GET` | `/api/evaluaciones/puestos/{puestoId}/competencias` | Competencias requeridas, indicando cuáles no pueden evaluarse. |
+| **CU 25:** Evaluar candidatos | `POST` | `/api/evaluaciones` | Genera la evaluación y un cuestionario con clave para cada candidato. |
+| **CU 25:** Exportar claves | `GET` | `/api/evaluaciones/{evaluacionId}/claves` | Descarga el Excel (`.xls`) con las claves de ingreso. |
 | **CU 26:** Completar cuestionario | `GET` | `/api/cuestionarios/actual` | Estado e instrucciones del cuestionario del candidato en sesión (aplica los plazos). |
 | **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/iniciar` | Acepta las instrucciones, sortea las preguntas y arma los bloques. |
 | **CU 26:** Completar cuestionario | `GET` | `/api/cuestionarios/{id}/bloque-actual` | Devuelve el bloque pendiente del cuestionario. |
 | **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/bloque` | Guarda las respuestas del bloque; si es el último, calcula los puntajes. |
 | **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/finalizar` | Finaliza el cuestionario cuando no quedan bloques (idempotente). |
-| **CU 28:** Emitir orden de mérito | `GET` | `/api/evaluaciones/{puestoId}/orden-merito` | Calcula y emite el orden de mérito de los candidatos evaluados. |
+| **CU 28:** Listar evaluaciones | `GET` | `/api/evaluaciones` | Evaluaciones con puesto, empresa, cantidad de candidatos y de completos. |
+| **CU 28:** Emitir orden de mérito | `GET` | `/api/evaluaciones/{evaluacionId}/orden-merito` | Calcula y emite el orden de mérito de los candidatos de una evaluación. |
 
-*(Nota: Las rutas exactas de los endpoints se irán actualizando a medida que se completen los controladores de cada Caso de Uso).*
+El login guarda la sesión en las cookies `access_token` y `refresh_token`. Los endpoints que necesitan saber quién opera leen la cookie `access_token`: los del candidato (`/api/cuestionarios/...`, con la sesión del login de candidato) y, con la sesión del consultor, los de evaluaciones y orden de mérito y las bajas de preguntas y de opciones de respuesta (que registran auditoría). Para probarlos con `curl`, guardar las cookies del login con `-c cookies.txt` y enviarlas con `-b cookies.txt`:
+
+```bash
+curl -c cookies.txt -H "Content-Type: application/json" \
+     -d '{"usuario":"ADMIN","contrasena":"admin123"}' http://localhost:8080/api/auth/consultor
+curl -b cookies.txt http://localhost:8080/api/evaluaciones
+```
 
 El contrato de los endpoints de candidatos y ejemplos con `curl` están en
 [api/docs/cu06-csv.md](api/docs/cu06-csv.md#endpoints-http).
