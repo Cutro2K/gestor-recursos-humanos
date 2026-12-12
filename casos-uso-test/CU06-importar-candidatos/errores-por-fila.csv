@@ -1,0 +1,17 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+6101;Fernández;Lucía;36100001;DNI;1999-01-15;M;Argentina;lucia.f@cu06.test;Universitario;False
+6102;Gil;Mateo;36100002;DNI;1998-02-02;H;Argentina;mateo.gil@cu06.test;Universitario
+6103;;Sara;36100003;DNI;1997-03-03;M;Argentina;sara@cu06.test;Terciario;False
+abc;Ruiz;Pablo;36100004;DNI;1996-04-04;H;Argentina;pablo@cu06.test;Terciario;False
+6105;Vera;Laura;36100005;CI;1995-05-05;M;Argentina;laura@cu06.test;Terciario;False
+6106;Paz;Omar;36100006;DNI;15/06/1994;H;Argentina;omar@cu06.test;Terciario;False
+6107;Rey;Nora;36100007;DNI;1993-07-07;X;Argentina;nora@cu06.test;Terciario;False
+6108;Sol;Iván;36100008;DNI;1992-08-08;H;Argentina;ivan@cu06.test;Terciario;Si
+6109;Luz;Ana;36100009;DNI;1991-09-09;M;Argentina;sin-arroba;Terciario;False
+6110;Mar;Eva;36100010;DNI;1990-10-10;M;Argentina;eva1@cu06.test;Terciario;False
+6110;Mar;Eva;36100011;DNI;1990-10-10;M;Argentina;eva2@cu06.test;Terciario;False
+6112;Cruz;Leo;36100012;DNI;1989-11-11;H;Argentina;leo1@cu06.test;Terciario;False
+6113;Cruz;León;36100012;DNI;1989-11-11;H;Argentina;leo2@cu06.test;Terciario;False
+6199;Nadie;Nadie;36100099;DNI;1980-01-01;H;Argentina;nadie@cu06.test;Terciario;True
+6114;Romero;Falso;30600603;DNI;1990-01-01;H;Argentina;falso@cu06.test;Terciario;False
+6115;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA;Largo;36100015;DNI;1990-01-01;H;Argentina;largo@cu06.test;Terciario;False

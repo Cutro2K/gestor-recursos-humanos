@@ -1,0 +1,4 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+6001;Fernández;Lucía;36000001;DNI;1999-01-15;M;Argentina;lucia.fernandez@cu06.test;Universitario;False
+601;Castro;Mariano José;30600601;DNI;1990-08-01;H;Argentina;mariano.castro@cu06.test;Posgrado;False
+602;Díaz;Paula;30600602;DNI;1991-09-02;M;Argentina;paula.diaz@cu06.test;Terciario;True
