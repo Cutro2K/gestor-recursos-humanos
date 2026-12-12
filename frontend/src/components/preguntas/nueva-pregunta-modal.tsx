@@ -233,7 +233,7 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
               loading={guardando}
               disabled={guardando || cargandoCatalogos}
             >
-              {guardando ? "Guardando…" : "Aceptar"}
+              {guardando ? "Guardando…" : "Guardar"}
             </Button>
           </>
         )
