@@ -1,32 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  Button,
-  Modal,
-  Select,
-  Spinner,
-  Stack,
-  Surface,
-  TextArea,
-  TextField,
-  useToast,
-} from "react-ui-lib";
-import { PageHeader } from "@/components/ui/page-header";
-import { ApiError } from "@/service/api";
+import type { FormEvent } from "react";
+import { Button, Modal, Select, Spinner, Stack, TextArea, TextField, useToast } from "react-ui-lib";
 import { Tabla } from "@/components/ui/tabla/tabla";
+import { ApiError } from "@/service/api";
 import {
-  Competencia,
-  Factor,
-  OpcionRespuesta,
-  OpcionRespuestaResumen,
   crearPregunta,
   listarCompetencias,
   listarFactoresPorCompetencia,
   listarOpcionesRespuesta,
   obtenerOpcionRespuesta,
+} from "@/service/preguntas";
+import type {
+  Competencia,
+  Factor,
+  OpcionRespuesta,
+  OpcionRespuestaResumen,
 } from "@/service/preguntas";
 import {
   LIMITES_PREGUNTA,
@@ -37,44 +27,35 @@ import {
   sumarPonderaciones,
   tituloErroresPregunta,
   validarPregunta,
-} from "@/components/preguntas/pregunta-validation";
+} from "./pregunta-validation";
 
-export default function NuevaPreguntaPage() {
-  const router = useRouter();
+/** CU 21: alta de una pregunta, con su factor, su opción de respuesta y el puntaje de cada ítem. */
+export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
   const { toast } = useToast();
+  const [abierto, setAbierto] = useState(false);
 
   const [competencias, setCompetencias] = useState<Competencia[]>([]);
   const [factores, setFactores] = useState<Factor[]>([]);
   const [opciones, setOpciones] = useState<OpcionRespuestaResumen[]>([]);
   const [opcionSeleccionada, setOpcionSeleccionada] = useState<OpcionRespuesta | null>(null);
 
-  const [competenciaId, setCompetenciaId] = useState<string>("");
-  const [factorId, setFactorId] = useState<string>("");
-  const [opcionRespuestaId, setOpcionRespuestaId] = useState<string>("");
-  const [nombre, setNombre] = useState<string>("");
-  const [enunciado, setEnunciado] = useState<string>("");
-  const [descripcion, setDescripcion] = useState<string>("");
-  const [activa, setActiva] = useState<boolean>(true);
+  const [competenciaId, setCompetenciaId] = useState("");
+  const [factorId, setFactorId] = useState("");
+  const [opcionRespuestaId, setOpcionRespuestaId] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [enunciado, setEnunciado] = useState("");
+  const [descripcion, setDescripcion] = useState("");
+  const [activa, setActiva] = useState(true);
   const [ponderaciones, setPonderaciones] = useState<Record<number, string>>({});
 
-  const [cargandoCatalogos, setCargandoCatalogos] = useState<boolean>(true);
-  const [guardando, setGuardando] = useState<boolean>(false);
-  const [confirmacionAbierta, setConfirmacionAbierta] = useState<boolean>(false);
+  const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  /** CU 21: tras registrar la pregunta, el modal pregunta si se desea cargar otra. */
+  const [creada, setCreada] = useState(false);
 
-  const limpiarFormulario = () => {
-    setCompetenciaId("");
-    setFactorId("");
-    setFactores([]);
-    setOpcionRespuestaId("");
-    setOpcionSeleccionada(null);
-    setNombre("");
-    setEnunciado("");
-    setDescripcion("");
-    setActiva(true);
-    setPonderaciones({});
-  };
-
+  // Los catálogos se piden cada vez que se abre el modal, así incluyen lo recién creado.
   useEffect(() => {
+    if (!abierto) return;
     let activo = true;
 
     Promise.all([listarCompetencias(), listarOpcionesRespuesta()])
@@ -97,7 +78,27 @@ export default function NuevaPreguntaPage() {
     return () => {
       activo = false;
     };
-  }, [toast]);
+  }, [abierto, toast]);
+
+  function limpiarFormulario() {
+    setFactores([]);
+    setOpcionSeleccionada(null);
+    setCompetenciaId("");
+    setFactorId("");
+    setOpcionRespuestaId("");
+    setNombre("");
+    setEnunciado("");
+    setDescripcion("");
+    setActiva(true);
+    setPonderaciones({});
+    setGuardando(false);
+    setCreada(false);
+  }
+
+  function limpiarYcerrar() {
+    limpiarFormulario();
+    setAbierto(false);
+  }
 
   const handleCompetenciaChange = (nuevoId: string) => {
     setCompetenciaId(nuevoId);
@@ -137,7 +138,7 @@ export default function NuevaPreguntaPage() {
   const sumaPonderaciones = sumarPonderaciones(itemsOpcion, ponderaciones);
   const sumaValida = sumaPonderacionesValida(itemsOpcion, ponderaciones);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const errores = [
@@ -172,7 +173,8 @@ export default function NuevaPreguntaPage() {
         activa,
       });
 
-      setConfirmacionAbierta(true);
+      setCreada(true);
+      onCreada();
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         toast({ title: TITULO_PREGUNTA_DUPLICADA, description: error.message });
@@ -185,31 +187,66 @@ export default function NuevaPreguntaPage() {
     }
   };
 
-  if (cargandoCatalogos) {
-    return (
-      <div className="flex justify-center py-12">
-        <Spinner />
-      </div>
-    );
-  }
-
   return (
-    <Stack gap="lg">
-      <PageHeader
-        eyebrow="Catálogos"
-        title="Nueva Pregunta"
-        description="Seleccioná la competencia, el factor, la opción de respuesta y asigná un puntaje a cada ítem."
-        actions={
-          <>
-            <Link href="/preguntas">
-              <Button variant="secondary">Volver al listado</Button>
-            </Link>
-          </>
+    <Modal
+      open={abierto}
+      onOpenChange={(open) => {
+        if (guardando) return;
+        if (!open) limpiarYcerrar();
+        else {
+          setCargandoCatalogos(true);
+          setAbierto(true);
         }
-      />
-
-      <Surface bordered className="p-6">
-        <form onSubmit={handleSubmit}>
+      }}
+      title={creada ? "Pregunta creada" : "Dar de alta Pregunta"}
+      description={
+        creada
+          ? undefined
+          : "Seleccioná la competencia, el factor, la opción de respuesta y asigná un puntaje a cada ítem."
+      }
+      trigger={
+        <Button type="button" variant="primary">
+          Nueva pregunta
+        </Button>
+      }
+      size="lg"
+      closeOnEscape={!guardando}
+      showCloseButton={!guardando}
+      actions={
+        creada ? (
+          <>
+            <Button type="button" variant="secondary" onClick={limpiarYcerrar}>
+              No
+            </Button>
+            <Button type="button" onClick={limpiarFormulario}>
+              Sí
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" variant="secondary" disabled={guardando} onClick={limpiarYcerrar}>
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="form-alta-pregunta"
+              loading={guardando}
+              disabled={guardando || cargandoCatalogos}
+            >
+              {guardando ? "Guardando…" : "Guardar"}
+            </Button>
+          </>
+        )
+      }
+    >
+      {creada ? (
+        <p className="text-sm">La pregunta se ha creado correctamente. ¿Desea cargar otra?</p>
+      ) : cargandoCatalogos ? (
+        <div className="flex justify-center py-12">
+          <Spinner />
+        </div>
+      ) : (
+        <form id="form-alta-pregunta" onSubmit={handleSubmit}>
           <Stack gap="md">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Select
@@ -217,6 +254,7 @@ export default function NuevaPreguntaPage() {
                 name="competencia"
                 required
                 value={competenciaId}
+                disabled={guardando}
                 onChange={handleCompetenciaChange}
                 placeholder="Seleccioná una competencia..."
                 options={competencias.map((c) => ({ value: String(c.id), label: c.nombre }))}
@@ -227,8 +265,8 @@ export default function NuevaPreguntaPage() {
                 name="factor"
                 required
                 value={factorId}
+                disabled={!competenciaId || guardando}
                 onChange={setFactorId}
-                disabled={!competenciaId}
                 placeholder={competenciaId ? "Seleccioná un factor..." : "Elegí primero una competencia"}
                 options={factores.map((f) => ({ value: String(f.id), label: f.nombre }))}
               />
@@ -241,6 +279,7 @@ export default function NuevaPreguntaPage() {
               required
               value={nombre}
               onChange={setNombre}
+              disabled={guardando}
             />
 
             <TextField
@@ -250,6 +289,7 @@ export default function NuevaPreguntaPage() {
               required
               value={enunciado}
               onChange={setEnunciado}
+              disabled={guardando}
             />
 
             <TextArea
@@ -259,6 +299,7 @@ export default function NuevaPreguntaPage() {
               maxLength={LIMITES_PREGUNTA.descripcion}
               showCount
               value={descripcion}
+              disabled={guardando}
               onChange={setDescripcion}
               placeholder="Descripción opcional para uso interno del consultor..."
             />
@@ -268,6 +309,7 @@ export default function NuevaPreguntaPage() {
               name="estado"
               required
               value={activa ? "activa" : "inactiva"}
+              disabled={guardando}
               onChange={(valor) => setActiva(valor === "activa")}
               options={[
                 { value: "activa", label: "Activa" },
@@ -280,6 +322,7 @@ export default function NuevaPreguntaPage() {
               name="opcionRespuesta"
               required
               value={opcionRespuestaId}
+              disabled={guardando}
               onChange={handleOpcionRespuestaChange}
               placeholder="Seleccioná una plantilla de respuestas..."
               options={opciones.map((o) => ({ value: String(o.id), label: o.nombre }))}
@@ -287,7 +330,7 @@ export default function NuevaPreguntaPage() {
 
             {opcionSeleccionada && (
               <div className="rounded-md border border-[var(--ui-border)] p-4">
-                <h2 className="mb-1 text-sm font-semibold">Ponderación por ítem *</h2>
+                <h3 className="mb-1 text-sm font-semibold">Ponderación por ítem *</h3>
                 <p className="mb-3 text-xs opacity-75">
                   Los puntajes deben ser mayores o iguales a 0 y sumar exactamente 10.
                 </p>
@@ -309,7 +352,9 @@ export default function NuevaPreguntaPage() {
                           step="0.01"
                           min="0"
                           required
+                          aria-label={`Puntaje de ${item.descripcion}`}
                           value={ponderaciones[item.id] ?? ""}
+                          disabled={guardando}
                           onChange={(e) =>
                             setPonderaciones((prev) => ({ ...prev, [item.id]: e.target.value }))
                           }
@@ -331,54 +376,9 @@ export default function NuevaPreguntaPage() {
                 </div>
               </div>
             )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Link href="/preguntas">
-                <Button type="button" variant="secondary" disabled={guardando}>
-                  Cancelar
-                </Button>
-              </Link>
-              <Button type="submit" disabled={guardando}>
-                {guardando ? "Guardando..." : "Guardar pregunta"}
-              </Button>
-            </div>
           </Stack>
         </form>
-      </Surface>
-
-      <Modal
-        open={confirmacionAbierta}
-        onOpenChange={(abierto) => {
-          if (!abierto) {
-            setConfirmacionAbierta(false);
-            router.push("/preguntas");
-          }
-        }}
-        title="Pregunta creada"
-      >
-        <Stack gap="md">
-          <p className="text-sm">La pregunta se ha creado correctamente. ¿Desea cargar otra?</p>
-          <Stack direction="row" gap="sm" justify="end">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setConfirmacionAbierta(false);
-                router.push("/preguntas");
-              }}
-            >
-              No
-            </Button>
-            <Button
-              onClick={() => {
-                limpiarFormulario();
-                setConfirmacionAbierta(false);
-              }}
-            >
-              Sí
-            </Button>
-          </Stack>
-        </Stack>
-      </Modal>
-    </Stack>
+      )}
+    </Modal>
   );
 }
