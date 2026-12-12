@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Modal, Stack, Surface, useToast } from "react-ui-lib";
+import { Tabla } from "@/components/ui/tabla/tabla";
 import { ApiError } from "@/service/api";
 import type { Candidato } from "@/service/candidatos";
 import { descargarClavesExcel, evaluarCandidatos } from "@/service/evaluaciones";
@@ -156,39 +157,37 @@ export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: P
           </span>
         </div>
 
-        <div className={`${styles.tableScroll} mb-4`} tabIndex={0} aria-label="Lista final de candidatos a evaluar">
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Apellido</th>
-                <th scope="col">Nombre</th>
-                <th scope="col">Tipo de documento</th>
-                <th scope="col">N.º de documento</th>
-                <th scope="col">Clave de ingreso</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ordenados.map((candidato) => {
+        <Tabla
+          className="mx-4 mb-4"
+          alturaMaxima={340}
+          etiqueta="Lista final de candidatos a evaluar"
+          filas={ordenados}
+          claveFila={(candidato) => candidato.id}
+          columnas={[
+            { id: "apellido", encabezado: "Apellido", tipo: "principal", celda: (candidato) => candidato.apellido },
+            { id: "nombre", encabezado: "Nombre", celda: (candidato) => candidato.nombre },
+            { id: "tipoDocumento", encabezado: "Tipo de documento", celda: (candidato) => candidato.tipoDocumento },
+            {
+              id: "nroDocumento",
+              encabezado: "N.º de documento",
+              tipo: "codigo",
+              celda: (candidato) => candidato.nroDocumento,
+            },
+            {
+              id: "clave",
+              encabezado: "Clave de ingreso",
+              tipo: "codigo",
+              celda: (candidato) => {
                 const clave = claves.get(candidato.id);
-                return (
-                  <tr key={candidato.id}>
-                    <td>{candidato.apellido}</td>
-                    <td>{candidato.nombre}</td>
-                    <td>{candidato.tipoDocumento}</td>
-                    <td className="tabular-nums">{candidato.nroDocumento}</td>
-                    <td>
-                      {clave ? (
-                        <span className={styles.clave}>{clave}</span>
-                      ) : (
-                        <span className={styles.pendiente}>Se genera al finalizar</span>
-                      )}
-                    </td>
-                  </tr>
+                return clave ? (
+                  <span className={styles.clave}>{clave}</span>
+                ) : (
+                  <span className={styles.pendiente}>Se genera al finalizar</span>
                 );
-              })}
-            </tbody>
-          </table>
-        </div>
+              },
+            },
+          ]}
+        />
       </Surface>
 
       {resultado && !preguntarExportacion && (
@@ -216,9 +215,10 @@ export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: P
 
       <Modal
         open={resultado !== null && preguntarExportacion}
-        onOpenChange={() => undefined}
-        closeOnEscape={false}
-        closeOnOutsideClick={false}
+        // Cerrar (clic afuera o Escape) equivale a responder "No"; mientras exporta no se cierra.
+        onOpenChange={(abierto) => {
+          if (!abierto && !exportando) noExportar();
+        }}
         showCloseButton={false}
         title="Evaluación generada"
         description={`${cuestionariosGenerados} en estado activo. ¿Desea exportar la lista de candidatos con sus claves a un archivo Excel?`}

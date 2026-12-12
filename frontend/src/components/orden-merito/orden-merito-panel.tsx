@@ -1,10 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Spinner, Stack, Surface, useToast } from "react-ui-lib";
+import { Button, Select, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/components/ui/page-header";
+import { Tabla, TablaVacia } from "@/components/ui/tabla/tabla";
+import type { ColumnaTabla } from "@/components/ui/tabla/tabla";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { getSection } from "@/config/sections";
 import { listarEvaluaciones, obtenerOrdenMerito } from "@/service/evaluaciones";
@@ -304,43 +306,31 @@ export function OrdenMeritoPanel() {
           }}
         >
           <div className={styles.campo}>
-            <label htmlFor="filtro-puesto" className={styles.etiqueta}>
-              Puesto
-            </label>
-            <select
-              id="filtro-puesto"
-              className={styles.selectControl}
+            <Select
+              label="Puesto"
+              name="puesto"
               disabled={cargandoListado || evaluaciones.length === 0}
               value={criterios.puesto}
-              onChange={(e) => setCriterios((c) => ({ ...c, puesto: e.target.value }))}
-            >
-              <option value="">
-                {cargandoListado
+              onChange={(puesto) => setCriterios((c) => ({ ...c, puesto }))}
+              placeholder={
+                cargandoListado
                   ? "Cargando evaluaciones…"
                   : evaluaciones.length === 0
                     ? "No hay evaluaciones registradas"
-                    : "Todos los puestos"}
-              </option>
-              {puestos.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+                    : "Todos los puestos"
+              }
+              options={puestos.map((p) => ({ value: p, label: p }))}
+            />
           </div>
 
           <div className={styles.campo}>
-            <label htmlFor="filtro-empresa" className={styles.etiqueta}>
-              Empresa
-            </label>
-            <input
-              id="filtro-empresa"
-              type="text"
-              className={styles.selectControl}
+            <TextField
+              label="Empresa"
+              name="empresa"
               maxLength={100}
               disabled={cargandoListado}
               value={criterios.empresa}
-              onChange={(e) => setCriterios((c) => ({ ...c, empresa: e.target.value }))}
+              onChange={(empresa) => setCriterios((c) => ({ ...c, empresa }))}
               placeholder="Nombre de la empresa"
             />
           </div>
@@ -361,55 +351,61 @@ export function OrdenMeritoPanel() {
               Evaluaciones encontradas ({resultadosBusqueda.length})
             </span>
             {resultadosBusqueda.length === 0 ? (
-              <p className={styles.vacioBusqueda}>
-                No se encontraron evaluaciones para el puesto y la empresa ingresados.
-              </p>
+              <TablaVacia
+                icono="briefcase"
+                titulo="Sin resultados"
+                descripcion="No se encontraron evaluaciones para el puesto y la empresa ingresados."
+              />
             ) : (
-              <div className={styles.tableScroll}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Evaluación</th>
-                      <th scope="col">Puesto</th>
-                      <th scope="col">Empresa</th>
-                      <th scope="col">Fecha</th>
-                      <th scope="col">Completos</th>
-                      <th scope="col">
-                        <span className={styles.srOnly}>Acción</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {resultadosBusqueda.map((ev) => {
+              <Tabla
+                etiqueta="Evaluaciones encontradas"
+                descripcion="Evaluaciones que coinciden con el puesto y la empresa ingresados."
+                filas={resultadosBusqueda}
+                claveFila={(ev) => ev.evaluacionId}
+                filaResaltada={(ev) => ev.evaluacionId === evaluacionId}
+                columnas={[
+                  {
+                    id: "evaluacion",
+                    encabezado: "Evaluación",
+                    tipo: "codigo",
+                    celda: (ev) => `#${ev.evaluacionId}`,
+                  },
+                  { id: "puesto", encabezado: "Puesto", tipo: "principal", celda: (ev) => ev.puestoNombre },
+                  { id: "empresa", encabezado: "Empresa", celda: (ev) => ev.empresa },
+                  {
+                    id: "fecha",
+                    encabezado: "Fecha",
+                    tipo: "fecha",
+                    celda: (ev) => formatearFecha(ev.fechaCreacion),
+                  },
+                  {
+                    id: "completos",
+                    encabezado: "Completos",
+                    tipo: "numero",
+                    celda: (ev) => `${ev.cantidadCompletos}/${ev.cantidadCandidatos}`,
+                  },
+                  {
+                    id: "accion",
+                    encabezado: "Acción",
+                    encabezadoOculto: true,
+                    tipo: "accion",
+                    celda: (ev) => {
                       const seleccionada = ev.evaluacionId === evaluacionId;
                       return (
-                        <tr key={ev.evaluacionId} data-seleccionada={seleccionada}>
-                          <td>#{ev.evaluacionId}</td>
-                          <td>
-                            <strong>{ev.puestoNombre}</strong>
-                          </td>
-                          <td>{ev.empresa}</td>
-                          <td>{formatearFecha(ev.fechaCreacion)}</td>
-                          <td>
-                            {ev.cantidadCompletos}/{ev.cantidadCandidatos}
-                          </td>
-                          <td>
-                            <Button
-                              size="sm"
-                              variant={seleccionada ? "primary" : "secondary"}
-                              onClick={() => elegirEvaluacion(ev.evaluacionId)}
-                              disabled={ocupado && seleccionada}
-                              aria-pressed={seleccionada}
-                            >
-                              {seleccionada ? "Seleccionada" : "Seleccionar"}
-                            </Button>
-                          </td>
-                        </tr>
+                        <Button
+                          size="sm"
+                          variant={seleccionada ? "primary" : "secondary"}
+                          onClick={() => elegirEvaluacion(ev.evaluacionId)}
+                          disabled={ocupado && seleccionada}
+                          aria-pressed={seleccionada}
+                        >
+                          {seleccionada ? "Seleccionada" : "Seleccionar"}
+                        </Button>
                       );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                    },
+                  },
+                ]}
+              />
             )}
           </div>
         )}
@@ -436,7 +432,7 @@ export function OrdenMeritoPanel() {
           <div className={styles.emptyIcon}>
             <Icon name="award" width="28" height="28" />
           </div>
-          <h3 style={{ fontSize: "1.1rem", fontWeight: 600 }}>Sin evaluaciones disponibles</h3>
+          <h3 className="text-lg font-semibold">Sin evaluaciones disponibles</h3>
           <p style={{ color: "var(--ui-muted)", maxWidth: "420px", fontSize: "0.875rem" }}>
             Todavía no hay evaluaciones generadas para emitir un orden de mérito.
           </p>
@@ -448,7 +444,7 @@ export function OrdenMeritoPanel() {
           <div className={styles.emptyIcon}>
             <Icon name="info" width="28" height="28" />
           </div>
-          <h3 style={{ fontSize: "1.1rem", fontWeight: 600 }}>No pudimos mostrar el orden de mérito</h3>
+          <h3 className="text-lg font-semibold">No pudimos mostrar el orden de mérito</h3>
           <p role="alert" style={{ color: "var(--ui-muted)", maxWidth: "460px", fontSize: "0.875rem" }}>
             {errorConsulta}
           </p>
@@ -508,48 +504,33 @@ export function OrdenMeritoPanel() {
               }}
             >
               <div className={styles.campo}>
-                <label htmlFor="filtro-competencia" className={styles.etiqueta}>
-                  Competencia
-                </label>
-                <select
-                  id="filtro-competencia"
-                  className={styles.selectControl}
+                <Select
+                  label="Competencia"
+                  name="competencia"
                   value={competenciaFiltro}
-                  onChange={(e) => setCompetenciaFiltro(e.target.value)}
-                >
-                  <option value="">Puntaje total</option>
-                  {ordenMerito.competenciasRequeridas.map((comp) => (
-                    <option key={comp.modeloCompetenciaId} value={comp.modeloCompetenciaId}>
-                      {comp.nombre}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCompetenciaFiltro}
+                  placeholder="Puntaje total"
+                  options={ordenMerito.competenciasRequeridas.map((comp) => ({
+                    value: String(comp.modeloCompetenciaId),
+                    label: comp.nombre,
+                  }))}
+                />
               </div>
 
               <div className={`${styles.campo} ${styles.campoCorto}`}>
-                <label htmlFor="filtro-minimo" className={styles.etiqueta}>
-                  Ponderación mínima
-                </label>
-                <input
-                  id="filtro-minimo"
-                  type="text"
+                <TextField
+                  label="Ponderación mínima"
+                  name="minimo"
                   inputMode="decimal"
                   maxLength={5}
-                  className={styles.selectControl}
                   value={minimoFiltro}
-                  aria-invalid={errorMinimo !== null}
-                  aria-describedby={errorMinimo ? "filtro-minimo-error" : undefined}
-                  onChange={(e) => {
-                    setMinimoFiltro(e.target.value);
+                  error={errorMinimo ?? undefined}
+                  onChange={(valor) => {
+                    setMinimoFiltro(valor);
                     setErrorMinimo(null);
                   }}
                   placeholder="Ej.: 7"
                 />
-                {errorMinimo && (
-                  <span id="filtro-minimo-error" role="alert" className={styles.errorCampo}>
-                    {errorMinimo}
-                  </span>
-                )}
               </div>
 
               <div className={styles.acciones}>
@@ -627,6 +608,10 @@ function MetadatosEvaluacion({ ordenMerito }: { ordenMerito: OrdenMerito }) {
   );
 }
 
+function idDetalleCandidato(candidatoId: number) {
+  return `detalle-candidato-${candidatoId}`;
+}
+
 function TablaOrdenMerito({
   idTitulo,
   titulo,
@@ -658,69 +643,61 @@ function TablaOrdenMerito({
       </div>
 
       {filas.length === 0 ? (
-        <div className={styles.vacioTabla}>{vacio}</div>
+        <TablaVacia icono="users" titulo="Sin candidatos" descripcion={vacio} />
       ) : (
-        <div className={styles.tableScroll} data-cargando={cargando} aria-busy={cargando}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Posición</th>
-                <th scope="col">ID Candidato</th>
-                <th scope="col">Apellido</th>
-                <th scope="col">Nombre</th>
-                <th scope="col">Puntaje total</th>
-                <th scope="col">
-                  <span className={styles.srOnly}>Detalle</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {ordenadas.map((fila) => {
+        <Tabla
+          className="mx-4 mb-4"
+          etiqueta={titulo}
+          filas={ordenadas}
+          claveFila={(fila) => fila.candidatoId}
+          cargando={cargando}
+          detalle={(fila) =>
+            detalleAbierto === fila.candidatoId ? (
+              <div id={idDetalleCandidato(fila.candidatoId)}>
+                <DetalleCandidato candidato={fila} />
+              </div>
+            ) : null
+          }
+          columnas={[
+            {
+              id: "posicion",
+              encabezado: "Posición",
+              tipo: "numero",
+              celda: (fila) =>
+                fila.posicion !== null ? <span className={styles.posicion}>#{fila.posicion}</span> : "—",
+            },
+            { id: "candidato", encabezado: "ID Candidato", tipo: "codigo", celda: (fila) => fila.candidatoId },
+            { id: "apellido", encabezado: "Apellido", tipo: "principal", celda: (fila) => fila.apellido },
+            { id: "nombre", encabezado: "Nombre", celda: (fila) => fila.nombre },
+            {
+              id: "puntaje",
+              encabezado: "Puntaje total",
+              tipo: "numero",
+              className: styles.puntaje,
+              celda: (fila) => formatearPuntaje(fila.puntajeObtenido),
+            },
+            {
+              id: "detalle",
+              encabezado: "Detalle",
+              encabezadoOculto: true,
+              tipo: "accion",
+              celda: (fila) => {
                 const abierto = detalleAbierto === fila.candidatoId;
-                const idDetalle = `detalle-candidato-${fila.candidatoId}`;
                 return (
-                  <Fragment key={fila.candidatoId}>
-                    <tr>
-                      <td>
-                        {fila.posicion !== null ? (
-                          <span className={styles.posicion}>#{fila.posicion}</span>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td>
-                        <span className={styles.codeBadge}>{fila.candidatoId}</span>
-                      </td>
-                      <td>
-                        <strong>{fila.apellido}</strong>
-                      </td>
-                      <td>{fila.nombre}</td>
-                      <td className={styles.puntaje}>{formatearPuntaje(fila.puntajeObtenido)}</td>
-                      <td>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          aria-expanded={abierto}
-                          aria-controls={idDetalle}
-                          onClick={() => alternarDetalle(fila.candidatoId)}
-                        >
-                          {abierto ? "Ocultar detalle" : "Ver detalle"}
-                        </Button>
-                      </td>
-                    </tr>
-                    {abierto && (
-                      <tr id={idDetalle} className={styles.filaDetalle}>
-                        <td colSpan={6}>
-                          <DetalleCandidato candidato={fila} />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-expanded={abierto}
+                    aria-controls={idDetalleCandidato(fila.candidatoId)}
+                    onClick={() => alternarDetalle(fila.candidatoId)}
+                  >
+                    {abierto ? "Ocultar detalle" : "Ver detalle"}
+                  </Button>
                 );
-              })}
-            </tbody>
-          </table>
-        </div>
+              },
+            },
+          ]}
+        />
       )}
     </Surface>
   );
@@ -730,40 +707,77 @@ function DetalleCandidato({ candidato }: { candidato: LineaOrdenMerito }) {
   if (candidato.competencias.length === 0) {
     return <p className={styles.vacioBusqueda}>El candidato no tiene puntajes por competencia.</p>;
   }
+  const nombre = `${candidato.apellido}, ${candidato.nombre}`;
   return (
-    <table className={styles.tablaDetalle}>
-      <caption className={styles.srOnly}>
-        Detalle por competencia de {candidato.apellido}, {candidato.nombre}
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Competencia</th>
-          <th scope="col">Puntaje obtenido</th>
-          <th scope="col">Esperado</th>
-          <th scope="col">Diferencia</th>
-        </tr>
-      </thead>
-      <tbody>
-        {candidato.competencias.map((comp) => {
-          const diferencia = diferenciaCompetencia(comp);
-          return (
-            <tr key={comp.modeloCompetenciaId}>
-              <td>{comp.nombre}</td>
-              <td className={styles.puntaje}>{formatearPuntaje(comp.puntajeObtenido)}</td>
-              <td>{formatearPuntaje(comp.ponderacionMinima)}</td>
-              <td
+    <Tabla
+      className={styles.tablaDetalle}
+      etiqueta={`Detalle por competencia de ${nombre}`}
+      descripcion={`Detalle por competencia de ${nombre}`}
+      filas={candidato.competencias}
+      claveFila={(comp) => comp.modeloCompetenciaId}
+      columnas={[
+        { id: "competencia", encabezado: "Competencia", tipo: "principal", celda: (comp) => comp.nombre },
+        {
+          id: "obtenido",
+          encabezado: "Puntaje obtenido",
+          tipo: "numero",
+          className: styles.puntaje,
+          celda: (comp) => formatearPuntaje(comp.puntajeObtenido),
+        },
+        {
+          id: "esperado",
+          encabezado: "Esperado",
+          tipo: "numero",
+          celda: (comp) => formatearPuntaje(comp.ponderacionMinima),
+        },
+        {
+          id: "diferencia",
+          encabezado: "Diferencia",
+          tipo: "numero",
+          celda: (comp) => {
+            const diferencia = diferenciaCompetencia(comp);
+            return (
+              <span
                 className={styles.diferencia}
                 data-signo={diferencia === null ? "nulo" : diferencia >= 0 ? "positivo" : "negativo"}
               >
                 {formatearDiferencia(diferencia)}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+              </span>
+            );
+          },
+        },
+      ]}
+    />
   );
 }
+
+/** Columnas de las tablas por estado del reporte impreso (CU 28). */
+const COLUMNAS_REPORTE: ColumnaTabla<LineaOrdenMerito>[] = [
+  {
+    id: "posicion",
+    encabezado: "Posición",
+    tipo: "numero",
+    celda: (c) => (c.posicion !== null ? `#${c.posicion}` : "—"),
+  },
+  { id: "candidato", encabezado: "ID Candidato", tipo: "codigo", celda: (c) => c.candidatoId },
+  { id: "apellido", encabezado: "Apellido", tipo: "principal", celda: (c) => c.apellido },
+  { id: "nombre", encabezado: "Nombre", celda: (c) => c.nombre },
+  {
+    id: "puntaje",
+    encabezado: "Puntaje total",
+    tipo: "numero",
+    celda: (c) => formatearPuntaje(c.puntajeObtenido),
+  },
+  { id: "inicio", encabezado: "Fecha inicio", tipo: "fecha", celda: (c) => formatearFecha(c.fechaInicio) },
+  { id: "fin", encabezado: "Fecha fin", tipo: "fecha", celda: (c) => formatearFecha(c.fechaFin) },
+  {
+    id: "ultimo-ingreso",
+    encabezado: "Último ingreso",
+    tipo: "fecha",
+    celda: (c) => formatearFecha(c.ultimoIngreso),
+  },
+  { id: "accesos", encabezado: "Accesos", tipo: "numero", celda: (c) => c.cantidadAccesos },
+];
 
 function ReporteImpreso({
   ordenMerito,
@@ -790,36 +804,13 @@ function ReporteImpreso({
             <h2 className={styles.reporteGrupoTitulo}>
               Cuestionarios en estado {grupo.etiqueta} ({grupo.candidatos.length})
             </h2>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Posición</th>
-                  <th scope="col">ID Candidato</th>
-                  <th scope="col">Apellido</th>
-                  <th scope="col">Nombre</th>
-                  <th scope="col">Puntaje total</th>
-                  <th scope="col">Fecha inicio</th>
-                  <th scope="col">Fecha fin</th>
-                  <th scope="col">Último ingreso</th>
-                  <th scope="col">Accesos</th>
-                </tr>
-              </thead>
-              <tbody>
-                {grupo.candidatos.map((c) => (
-                  <tr key={c.candidatoId}>
-                    <td>{c.posicion !== null ? `#${c.posicion}` : "—"}</td>
-                    <td>{c.candidatoId}</td>
-                    <td>{c.apellido}</td>
-                    <td>{c.nombre}</td>
-                    <td>{formatearPuntaje(c.puntajeObtenido)}</td>
-                    <td>{formatearFecha(c.fechaInicio)}</td>
-                    <td>{formatearFecha(c.fechaFin)}</td>
-                    <td>{formatearFecha(c.ultimoIngreso)}</td>
-                    <td>{c.cantidadAccesos}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Tabla
+              className={styles.tablaReporte}
+              etiqueta={`Cuestionarios en estado ${grupo.etiqueta}`}
+              filas={grupo.candidatos}
+              claveFila={(c) => c.candidatoId}
+              columnas={COLUMNAS_REPORTE}
+            />
           </div>
         ))
       )}

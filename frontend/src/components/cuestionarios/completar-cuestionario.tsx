@@ -201,7 +201,7 @@ export function CompletarCuestionario() {
       {cuestionario.estado === "ACTIVO" && !cancelado && (
         <Surface bordered padding="md" layout={false}>
           <Stack gap="md">
-            <h2 className="text-lg font-semibold">Instrucciones</h2>
+            <h2 className="font-semibold">Instrucciones</h2>
             <p className={styles.instrucciones}>{cuestionario.instrucciones}</p>
             <dl className={styles.datos}>
               <div>
