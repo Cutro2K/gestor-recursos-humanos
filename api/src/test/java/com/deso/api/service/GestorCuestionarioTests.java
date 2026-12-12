@@ -57,7 +57,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class GestorCuestionarioTest {
+class GestorCuestionarioTests {
 
     private static final ZoneId ZONA = ZoneId.of("America/Argentina/Buenos_Aires");
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 12, 12, 12, 0, 0);
