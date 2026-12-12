@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.text.Collator;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -389,6 +390,9 @@ public class GestorEvaluacion {
 
     /** Candidatos evaluados con su clave, ordenados por apellido y nombre (paso 11). */
     private static List<CredencialCuestionarioDTO> credenciales(Evaluacion evaluacion) {
+        Collator collator = Collator.getInstance(Locale.of("es", "AR"));
+        collator.setStrength(Collator.SECONDARY);
+
         return evaluacion.getCuestionarios().stream()
                 .map(c -> new CredencialCuestionarioDTO(
                         c.getCandidato().getId(),
@@ -397,8 +401,8 @@ public class GestorEvaluacion {
                         c.getCandidato().getTipoDocumento(),
                         c.getCandidato().getNroDocumento(),
                         c.getClaveIngreso()))
-                .sorted(Comparator.comparing(CredencialCuestionarioDTO::apellido, String.CASE_INSENSITIVE_ORDER)
-                        .thenComparing(CredencialCuestionarioDTO::nombre, String.CASE_INSENSITIVE_ORDER)
+                .sorted(Comparator.comparing(CredencialCuestionarioDTO::apellido, collator)
+                        .thenComparing(CredencialCuestionarioDTO::nombre, collator)
                         .thenComparing(CredencialCuestionarioDTO::candidatoId))
                 .toList();
     }
