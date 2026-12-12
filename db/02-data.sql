@@ -540,7 +540,7 @@ SELECT pg_temp.seed_pregunta('C20-FAC-03', 'CU20_VF', 'CU20 Pregunta inactiva', 
 -- CU 21 (pregunta existente para los duplicados)
 SELECT pg_temp.seed_pregunta('C21-FAC-01', 'CU21_VF', 'CU21 Pregunta existente', '¿Cumplís los objetivos asignados en tiempo y forma?', ARRAY[10, 0]);
 -- CU 22 (la pregunta a modificar y su vecina, en el mismo factor)
-SELECT pg_temp.seed_pregunta('C22-FAC-01', 'CU22_ESCALA', 'CU22 Pregunta a modificar', '¿Analizás las causas de un problema antes de actuar?', ARRAY[0, 2.5, 5, 7.5, 10], 'Descripción original de la pregunta a modificar.');
+SELECT pg_temp.seed_pregunta('C22-FAC-01', 'CU22_ESCALA', 'CU22 Pregunta a modificar', '¿Analizás las causas de un problema antes de actuar?', ARRAY[0, 0.5, 1.5, 3, 5], 'Descripción original de la pregunta a modificar.');
 SELECT pg_temp.seed_pregunta('C22-FAC-01', 'CU22_VF', 'CU22 Pregunta vecina', '¿Buscás alternativas antes de elegir una solución?', ARRAY[10, 0]);
 -- CU 23 (exactamente 2 preguntas activas en el factor de CU23 Puesto de verificación)
 SELECT pg_temp.seed_pregunta('C23-FAC-01', 'CU23_VF', 'CU23 Pregunta a eliminar', '¿Llegás puntual a las reuniones?', ARRAY[10, 0]);
