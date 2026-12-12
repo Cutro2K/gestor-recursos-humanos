@@ -18,9 +18,13 @@ import type {
   OpcionRespuestaResumen,
 } from "@/service/preguntas";
 import {
+  LIMITES_PREGUNTA,
+  MENSAJES_CAMPO_VACIO,
+  TITULO_PREGUNTA_DUPLICADA,
   aPonderaciones,
   sumaPonderacionesValida,
   sumarPonderaciones,
+  tituloErroresPregunta,
   validarPregunta,
 } from "./pregunta-validation";
 
@@ -43,10 +47,13 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
   const [nombre, setNombre] = useState("");
   const [enunciado, setEnunciado] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [activa, setActiva] = useState(true);
   const [ponderaciones, setPonderaciones] = useState<Record<number, string>>({});
 
   const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  /** CU 21: tras registrar la pregunta, el modal pregunta si se desea cargar otra. */
+  const [creada, setCreada] = useState(false);
 
   // Los catálogos se piden cada vez que se abre el modal, así incluyen lo recién creado.
   useEffect(() => {
@@ -75,7 +82,7 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
     };
   }, [abierto, toast]);
 
-  function limpiarYcerrar() {
+  function limpiarFormulario() {
     setFactores([]);
     setOpcionSeleccionada(null);
     setCompetenciaId("");
@@ -84,8 +91,14 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
     setNombre("");
     setEnunciado("");
     setDescripcion("");
+    setActiva(true);
     setPonderaciones({});
     setGuardando(false);
+    setCreada(false);
+  }
+
+  function limpiarYcerrar() {
+    limpiarFormulario();
     setAbierto(false);
   }
 
@@ -130,19 +143,23 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const errores = validarPregunta(
-      {
-        nombre,
-        enunciado,
-        factorId: factorId ? Number(factorId) : null,
-        opcionRespuestaId: opcionSeleccionada?.id ?? null,
-        requiereFactor: true,
-      },
-      itemsOpcion,
-      ponderaciones,
-    );
+    const errores = [
+      ...(competenciaId ? [] : [MENSAJES_CAMPO_VACIO.competencia]),
+      ...validarPregunta(
+        {
+          nombre,
+          enunciado,
+          descripcion,
+          factorId: factorId ? Number(factorId) : null,
+          opcionRespuestaId: opcionSeleccionada?.id ?? null,
+          requiereFactor: true,
+        },
+        itemsOpcion,
+        ponderaciones,
+      ),
+    ];
     if (errores.length > 0 || !opcionSeleccionada) {
-      toast({ title: "Revisá los datos de la pregunta", description: errores.join(" ") });
+      toast({ title: tituloErroresPregunta(errores), description: errores.join(" ") });
       return;
     }
 
@@ -155,14 +172,19 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
         enunciado: enunciado.trim(),
         descripcion: descripcion.trim() || undefined,
         ponderaciones: aPonderaciones(itemsOpcion, ponderaciones),
+        activa,
       });
 
-      toast({ title: "Pregunta registrada correctamente." });
+      setCreada(true);
       onCreada();
-      limpiarYcerrar();
     } catch (error) {
-      const mensaje = error instanceof ApiError ? error.message : "No se pudo guardar la pregunta.";
-      toast({ title: mensaje });
+      if (error instanceof ApiError && error.status === 409) {
+        toast({ title: TITULO_PREGUNTA_DUPLICADA, description: error.message });
+      } else {
+        const mensaje = error instanceof ApiError ? error.message : "No se pudo guardar la pregunta.";
+        toast({ title: mensaje });
+      }
+    } finally {
       setGuardando(false);
     }
   };
@@ -178,8 +200,12 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
           setAbierto(true);
         }
       }}
-      title="Dar de alta Pregunta"
-      description="Seleccioná la competencia, el factor, la opción de respuesta y asigná un puntaje a cada ítem."
+      title={creada ? "Pregunta creada" : "Dar de alta Pregunta"}
+      description={
+        creada
+          ? undefined
+          : "Seleccioná la competencia, el factor, la opción de respuesta y asigná un puntaje a cada ítem."
+      }
       trigger={
         <Button type="button" variant="primary">
           Nueva pregunta
@@ -190,22 +216,35 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
       closeOnOutsideClick={false}
       showCloseButton={!guardando}
       actions={
-        <>
-          <Button type="button" variant="secondary" disabled={guardando} onClick={limpiarYcerrar}>
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            form="form-alta-pregunta"
-            loading={guardando}
-            disabled={guardando || cargandoCatalogos}
-          >
-            {guardando ? "Guardando…" : "Aceptar"}
-          </Button>
-        </>
+        creada ? (
+          <>
+            <Button type="button" variant="secondary" onClick={limpiarYcerrar}>
+              No
+            </Button>
+            <Button type="button" onClick={limpiarFormulario}>
+              Sí
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" variant="secondary" disabled={guardando} onClick={limpiarYcerrar}>
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="form-alta-pregunta"
+              loading={guardando}
+              disabled={guardando || cargandoCatalogos}
+            >
+              {guardando ? "Guardando…" : "Aceptar"}
+            </Button>
+          </>
+        )
       }
     >
-      {cargandoCatalogos ? (
+      {creada ? (
+        <p className="text-sm">La pregunta se ha creado correctamente. ¿Desea cargar otra?</p>
+      ) : cargandoCatalogos ? (
         <div className="flex justify-center py-12">
           <Spinner />
         </div>
@@ -285,12 +324,30 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
               <textarea
                 id="alta-pregunta-descripcion"
                 rows={3}
+                maxLength={LIMITES_PREGUNTA.descripcion}
                 value={descripcion}
                 disabled={guardando}
                 onChange={(e) => setDescripcion(e.target.value)}
                 placeholder="Descripción opcional para uso interno del consultor..."
                 className={CONTROL}
               />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="alta-pregunta-estado" className="text-sm font-medium">
+                Estado *
+              </label>
+              <select
+                id="alta-pregunta-estado"
+                required
+                value={activa ? "activa" : "inactiva"}
+                disabled={guardando}
+                onChange={(e) => setActiva(e.target.value === "activa")}
+                className={CONTROL}
+              >
+                <option value="activa">Activa</option>
+                <option value="inactiva">Inactiva</option>
+              </select>
             </div>
 
             <div className="flex flex-col gap-1">

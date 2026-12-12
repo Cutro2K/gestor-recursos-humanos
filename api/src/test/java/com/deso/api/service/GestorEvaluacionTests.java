@@ -35,6 +35,9 @@ import com.deso.api.model.entity.Puesto;
 import com.deso.api.model.enums.EstadoCuestionario;
 import com.deso.api.model.enums.TipoCompetencia;
 import com.deso.api.model.enums.TipoDocumento;
+import com.deso.api.service.planilla.ExportadorPlanilla;
+import com.deso.api.service.planilla.Planilla;
+import com.deso.api.service.planilla.PlanillaXlsAdapter;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,7 +88,8 @@ class GestorEvaluacionTests {
     @BeforeEach
     void setUp() {
         gestor = new GestorEvaluacion(
-                evaluacionDAO, puestoDAO, candidatoDAO, cuestionarioDAO, preguntaDAO, consultorDAO, PROPIEDADES);
+                evaluacionDAO, puestoDAO, candidatoDAO, cuestionarioDAO, preguntaDAO, consultorDAO, PROPIEDADES,
+                new PlanillaXlsAdapter());
         puesto = new Puesto(1L, "PUESTO-01", "Desarrollador Java Senior", "Desc", "Acme", false);
         consultor = new Consultor(5L, "consultor", "Ana", "Gómez", "ana@test", true, LocalDateTime.now());
         verdaderoFalso = opcion(1L, item(11L, 1, "Verdadero"), item(12L, 2, "Falso"));
@@ -339,6 +343,48 @@ class GestorEvaluacionTests {
             assertThat(hoja.getRow(4).getCell(2).getStringCellValue()).isEqualTo("DNI");
             assertThat(hoja.getRow(4).getCell(4).getStringCellValue()).isEqualTo("A2B3C4D5");
         }
+    }
+
+    @Test
+    void exportarClavesExcel_delegaElFormatoEnElExportadorDePlanillas() {
+        List<Planilla> recibidas = new ArrayList<>();
+        ExportadorPlanilla exportadorFalso = new ExportadorPlanilla() {
+            @Override
+            public byte[] exportar(Planilla planilla) {
+                recibidas.add(planilla);
+                return new byte[] {1, 2, 3};
+            }
+
+            @Override
+            public String tipoMime() {
+                return "text/csv";
+            }
+        };
+        GestorEvaluacion conOtroFormato = new GestorEvaluacion(
+                evaluacionDAO, puestoDAO, candidatoDAO, cuestionarioDAO, preguntaDAO, consultorDAO, PROPIEDADES,
+                exportadorFalso);
+        Evaluacion evaluacion = new Evaluacion();
+        evaluacion.setId(99L);
+        evaluacion.setPuesto(puesto);
+        evaluacion.setFechaCreacion(LocalDateTime.of(2026, 10, 29, 10, 0));
+        evaluacion.setNombreArchivoExcel("claves.csv");
+        Cuestionario cuestionario = cuestionarioDe(candidato(10L, "Pérez", "Juan"));
+        cuestionario.setClaveIngreso("A2B3C4D5");
+        evaluacion.getCuestionarios().add(cuestionario);
+        when(evaluacionDAO.buscarConCuestionarios(99L)).thenReturn(Optional.of(evaluacion));
+
+        ArchivoDTO archivo = conOtroFormato.exportarClavesExcel(99L);
+
+        assertThat(archivo.tipoMime()).isEqualTo("text/csv");
+        assertThat(archivo.contenido()).containsExactly(1, 2, 3);
+        assertThat(recibidas).singleElement().satisfies(planilla -> {
+            assertThat(planilla.datos()).extracting(Planilla.Dato::valor)
+                    .containsExactly("Desarrollador Java Senior (Acme)", "29/10/2026 10:00");
+            assertThat(planilla.columnas()).containsExactly(
+                    "Apellido", "Nombre", "Tipo de documento", "Nro. de documento", "Clave de ingreso");
+            assertThat(planilla.filas()).singleElement().satisfies(fila ->
+                    assertThat(fila).containsExactly("Pérez", "Juan", "DNI", "10", "A2B3C4D5"));
+        });
     }
 
     @Test

@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
-import { EliminarPreguntaModal } from "@/components/preguntas/eliminar-pregunta-modal";
+import { Button, Modal, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { NuevaPreguntaModal } from "@/components/preguntas/nueva-pregunta-modal";
 import { BarraSeleccion } from "@/components/ui/barra-seleccion";
 import { ApiError } from "@/service/api";
@@ -19,13 +18,16 @@ import {
 
 const TAMANO_PAGINA = 10;
 
+/** CU 20: aviso cuando BUSCAR no devuelve resultados (texto literal del TP1). */
+const MENSAJE_SIN_RESULTADOS = "No se encontraron preguntas para los criterios ingresados.";
+
 export default function PreguntasPage() {
   const { toast } = useToast();
   const router = useRouter();
 
   // Selección por radio button (Sel) para MODIFICAR (CU 22) / ELIMINAR (CU 23), según CU 20.
   const [seleccionadaId, setSeleccionadaId] = useState<number | null>(null);
-  const [modalEliminarAbierto, setModalEliminarAbierto] = useState(false);
+  const [confirmarSalirAbierto, setConfirmarSalirAbierto] = useState(false);
 
   const [competencias, setCompetencias] = useState<Competencia[]>([]);
   const [factores, setFactores] = useState<Factor[]>([]);
@@ -92,7 +94,11 @@ export default function PreguntasPage() {
       .catch(() => setFactores([]));
   };
 
-  const cargarPreguntas = async (nuevaPagina: number, filtrosPersonalizados?: FiltrosPreguntas) => {
+  const cargarPreguntas = async (
+    nuevaPagina: number,
+    filtrosPersonalizados?: FiltrosPreguntas,
+    avisarSiVacio = false,
+  ) => {
     setCargando(true);
     try {
       const filtros: FiltrosPreguntas = filtrosPersonalizados ?? {
@@ -112,6 +118,9 @@ export default function PreguntasPage() {
       setPreguntas(resultado.slice(0, TAMANO_PAGINA));
       setPagina(nuevaPagina);
       setSeleccionadaId(null);
+      if (avisarSiVacio && resultado.length === 0) {
+        toast({ title: MENSAJE_SIN_RESULTADOS });
+      }
     } catch (error) {
       const mensaje = error instanceof ApiError ? error.message : "Error al consultar preguntas.";
       toast({ title: mensaje});
@@ -122,7 +131,7 @@ export default function PreguntasPage() {
 
   const handleBuscar = (e: React.FormEvent) => {
     e.preventDefault();
-    cargarPreguntas(0);
+    cargarPreguntas(0, undefined, true);
   };
 
   const handleLimpiar = () => {
@@ -142,6 +151,11 @@ export default function PreguntasPage() {
     if (preguntaSeleccionada) router.push(`/preguntas/${preguntaSeleccionada.id}/editar`);
   };
 
+  /** CU 23: la baja se confirma en su propia pantalla. */
+  const handleEliminar = () => {
+    if (preguntaSeleccionada) router.push(`/preguntas/${preguntaSeleccionada.id}/baja`);
+  };
+
   return (
     <Stack gap="lg">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -151,6 +165,9 @@ export default function PreguntasPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <NuevaPreguntaModal onCreada={() => cargarPreguntas(pagina)} />
+          <Button type="button" variant="secondary" onClick={() => setConfirmarSalirAbierto(true)}>
+            Salir
+          </Button>
         </div>
       </div>
 
@@ -238,17 +255,17 @@ export default function PreguntasPage() {
             </div>
           ) : preguntas.length === 0 ? (
             <p className="py-8 text-center text-sm opacity-75">
-              No se encontraron preguntas con los filtros seleccionados.
+              {MENSAJE_SIN_RESULTADOS}
             </p>
           ) : (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--ui-border)]">
                   <th className="px-3 py-2 font-semibold">Sel</th>
-                  <th className="px-3 py-2 font-semibold">Nombre</th>
-                  <th className="px-3 py-2 font-semibold">Enunciado</th>
                   <th className="px-3 py-2 font-semibold">Competencia</th>
                   <th className="px-3 py-2 font-semibold">Factor</th>
+                  <th className="px-3 py-2 font-semibold">Pregunta</th>
+                  <th className="px-3 py-2 font-semibold">Enunciado</th>
                   <th className="px-3 py-2 font-semibold">Opción de Respuesta</th>
                   <th className="px-3 py-2 font-semibold">Estado</th>
                 </tr>
@@ -271,10 +288,10 @@ export default function PreguntasPage() {
                         onChange={() => setSeleccionadaId(p.id)}
                       />
                     </td>
-                    <td className="px-3 py-2 font-medium">{p.nombre}</td>
-                    <td className="px-3 py-2">{p.enunciado}</td>
                     <td className="px-3 py-2">{p.nombreCompetencia}</td>
                     <td className="px-3 py-2">{p.nombreFactor}</td>
+                    <td className="px-3 py-2 font-medium">{p.nombre}</td>
+                    <td className="px-3 py-2">{p.enunciado}</td>
                     <td className="px-3 py-2">{p.nombreOpcionRespuesta}</td>
                     <td className="px-3 py-2">{p.activa ? "Activa" : "Inactiva"}</td>
                   </tr>
@@ -312,21 +329,29 @@ export default function PreguntasPage() {
           <Button type="button" variant="secondary" onClick={handleModificar}>
             Modificar
           </Button>
-          <Button type="button" variant="destructive" onClick={() => setModalEliminarAbierto(true)}>
+          <Button type="button" variant="destructive" onClick={handleEliminar}>
             Eliminar
           </Button>
         </BarraSeleccion>
       </Surface>
 
-      <EliminarPreguntaModal
-        open={modalEliminarAbierto}
-        pregunta={preguntaSeleccionada}
-        onClose={() => setModalEliminarAbierto(false)}
-        onEliminada={() => {
-          setSeleccionadaId(null);
-          cargarPreguntas(pagina);
-        }}
-      />
+      <Modal
+        open={confirmarSalirAbierto}
+        onOpenChange={setConfirmarSalirAbierto}
+        title="Salir"
+        actions={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setConfirmarSalirAbierto(false)}>
+              No
+            </Button>
+            <Button type="button" onClick={() => router.push("/")}>
+              Sí
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm">¿Desea salir de la gestión de preguntas?</p>
+      </Modal>
     </Stack>
   );
 }
