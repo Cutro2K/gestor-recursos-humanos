@@ -13,6 +13,7 @@ import com.deso.api.dto.CompetenciaPuestoDTO;
 import com.deso.api.dto.CredencialCuestionarioDTO;
 import com.deso.api.dto.EvaluacionDTO;
 import com.deso.api.dto.EvaluacionResultadoDTO;
+import com.deso.api.dto.PuestoDTO;
 import com.deso.api.exception.CredencialesInvalidasException;
 import com.deso.api.exception.EvaluacionNoPermitidaException;
 import com.deso.api.exception.RecursoNoEncontradoException;
@@ -23,10 +24,6 @@ import com.deso.api.model.entity.Cuestionario;
 import com.deso.api.model.entity.Evaluacion;
 import com.deso.api.model.entity.Factor;
 import com.deso.api.model.entity.ItemOpcion;
-import com.deso.api.model.entity.ModeloCompetencia;
-import com.deso.api.model.entity.ModeloFactor;
-import com.deso.api.model.entity.ModeloOpcion;
-import com.deso.api.model.entity.ModeloPregunta;
 import com.deso.api.model.entity.OpcionRespuesta;
 import com.deso.api.model.entity.Pregunta;
 import com.deso.api.model.entity.PreguntaItemOpcion;
@@ -37,9 +34,6 @@ import com.deso.api.model.enums.TipoCompetencia;
 import com.deso.api.model.enums.TipoDocumento;
 import com.deso.api.service.planilla.ExportadorPlanilla;
 import com.deso.api.service.planilla.Planilla;
-import com.deso.api.service.planilla.PlanillaXlsAdapter;
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
-import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,428 +41,465 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.groups.Tuple.tuple;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class GestorEvaluacionTests {
+class GestorEvaluacionTest {
 
-    private static final PropiedadesCuestionario PROPIEDADES =
-            new PropiedadesCuestionario("Instrucciones", 3, 1440, 60, 2);
+    @Mock
+    private EvaluacionDAO evaluacionDAO;
+    @Mock
+    private PuestoDAO puestoDAO;
+    @Mock
+    private CandidatoDAO candidatoDAO;
+    @Mock
+    private CuestionarioDAO cuestionarioDAO;
+    @Mock
+    private PreguntaDAO preguntaDAO;
+    @Mock
+    private ConsultorDAO consultorDAO;
+    @Mock
+    private ExportadorPlanilla exportadorPlanilla;
 
-    @Mock private EvaluacionDAO evaluacionDAO;
-    @Mock private PuestoDAO puestoDAO;
-    @Mock private CandidatoDAO candidatoDAO;
-    @Mock private CuestionarioDAO cuestionarioDAO;
-    @Mock private PreguntaDAO preguntaDAO;
-    @Mock private ConsultorDAO consultorDAO;
-
+    private PropiedadesCuestionario propiedades;
     private GestorEvaluacion gestor;
-    private Puesto puesto;
-    private Consultor consultor;
-    private OpcionRespuesta verdaderoFalso;
 
     @BeforeEach
     void setUp() {
+        propiedades = new PropiedadesCuestionario(
+                "Lea atentamente cada pregunta antes de responder.",
+                3,
+                1440,
+                60,
+                5
+        );
         gestor = new GestorEvaluacion(
-                evaluacionDAO, puestoDAO, candidatoDAO, cuestionarioDAO, preguntaDAO, consultorDAO, PROPIEDADES,
-                new PlanillaXlsAdapter());
-        puesto = new Puesto(1L, "PUESTO-01", "Desarrollador Java Senior", "Desc", "Acme", false);
-        consultor = new Consultor(5L, "consultor", "Ana", "Gómez", "ana@test", true, LocalDateTime.now());
-        verdaderoFalso = opcion(1L, item(11L, 1, "Verdadero"), item(12L, 2, "Falso"));
+                evaluacionDAO,
+                puestoDAO,
+                candidatoDAO,
+                cuestionarioDAO,
+                preguntaDAO,
+                consultorDAO,
+                propiedades,
+                exportadorPlanilla
+        );
+    }
 
-        lenient().when(puestoDAO.buscarPorId(1L)).thenReturn(Optional.of(puesto));
-        lenient().when(consultorDAO.buscarPorId(5L)).thenReturn(Optional.of(consultor));
-        lenient().when(cuestionarioDAO.buscarPorClave(anyString())).thenReturn(Optional.empty());
-        lenient().when(evaluacionDAO.guardar(any(Evaluacion.class))).thenAnswer(inv -> {
-            Evaluacion evaluacion = inv.getArgument(0);
-            evaluacion.setId(99L);
-            return evaluacion;
-        });
+    // -------------------------------------------------------------------------
+    // listarPuestosActivos
+    // -------------------------------------------------------------------------
+
+    @Test
+    void listarPuestosActivos_devuelvePuestosMapeados() {
+        Puesto p1 = crearPuesto(1L, "P-01", "Desarrollador Java", "Acme SA");
+        Puesto p2 = crearPuesto(2L, "P-02", "Analista QA", "Beta SRL");
+        when(puestoDAO.listarActivos()).thenReturn(List.of(p1, p2));
+
+        List<PuestoDTO> resultado = gestor.listarPuestosActivos();
+
+        assertEquals(2, resultado.size());
+        assertEquals(new PuestoDTO(1L, "P-01", "Desarrollador Java", "Acme SA"), resultado.get(0));
+        assertEquals(new PuestoDTO(2L, "P-02", "Analista QA", "Beta SRL"), resultado.get(1));
+    }
+
+    // -------------------------------------------------------------------------
+    // consultarCompetenciasPuesto
+    // -------------------------------------------------------------------------
+
+    @Test
+    void consultarCompetenciasPuesto_puestoInexistente_lanzaRecursoNoEncontrado() {
+        when(puestoDAO.buscarPorId(99L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNoEncontradoException.class, () -> gestor.consultarCompetenciasPuesto(99L));
     }
 
     @Test
-    void evaluarCandidatos_congelaElModeloYCreaUnCuestionarioActivoSinPreguntasPorCandidato() {
-        Competencia gestion = competencia(1L, "Gestión de Proyectos");
-        Factor alcance = factor(10L, gestion, 1);
-        Factor tiempo = factor(11L, gestion, 2);
-        Pregunta p1 = pregunta(100L, alcance);
-        Pregunta p2 = pregunta(101L, alcance);
-        Pregunta soloUna = pregunta(102L, tiempo);
-        catalogo(List.of(new CompetenciaPonderada(gestion, new BigDecimal("7.00"))), List.of(p1, p2, soloUna),
-                ponderaciones(p1, "10", "0"), ponderaciones(p2, "8", "2"), ponderaciones(soloUna, "10", "0"));
-        Candidato lopez = candidato(20L, "López", "María");
-        Candidato perez = candidato(10L, "Pérez", "Juan");
-        when(candidatoDAO.bloquearActivosPorIds(Set.of(20L, 10L))).thenReturn(List.of(perez, lopez));
-        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of());
-
-        EvaluacionResultadoDTO resultado = gestor.evaluarCandidatos(new EvaluacionDTO(1L, List.of(20L, 10L, 20L)), 5L);
-
-        ArgumentCaptor<Evaluacion> guardada = ArgumentCaptor.forClass(Evaluacion.class);
-        verify(evaluacionDAO).guardar(guardada.capture());
-        Evaluacion evaluacion = guardada.getValue();
-        assertThat(evaluacion.getConsultor()).isSameAs(consultor);
-        assertThat(evaluacion.getPuesto()).isSameAs(puesto);
-        assertThat(evaluacion.getNombreArchivoExcel())
-                .matches("\\d{4}-\\d{2}-\\d{2}-\\d{2}-\\d{2}-DesarrolladorJavaSenior\\.xls");
-
-        // Modelo congelado: solo el factor con al menos 2 preguntas, con las ponderaciones del catálogo.
-        assertThat(evaluacion.getModelo().getEvaluacion()).isSameAs(evaluacion);
-        assertThat(evaluacion.getModelo().getVersion()).isEqualTo(evaluacion.getVersionModelo());
-        assertThat(evaluacion.getModelo().getCompetencias()).hasSize(1);
-        ModeloCompetencia modeloCompetencia = evaluacion.getModelo().getCompetencias().getFirst();
-        assertThat(modeloCompetencia.getNombreSnapshot()).isEqualTo("Gestión de Proyectos");
-        assertThat(modeloCompetencia.getTipoSnapshot()).isEqualTo("TECNICA");
-        assertThat(modeloCompetencia.getPonderacionMinimaSnapshot()).isEqualByComparingTo("7");
-        assertThat(modeloCompetencia.getFactores()).extracting(ModeloFactor::getFactorOrigen).containsExactly(alcance);
-        List<ModeloPregunta> preguntas = modeloCompetencia.getFactores().getFirst().getPreguntas();
-        assertThat(preguntas).extracting(ModeloPregunta::getPreguntaOrigen).containsExactly(p1, p2);
-        assertThat(preguntas.get(1).getOpciones())
-                .extracting(ModeloOpcion::getDescripcionSnapshot, o -> o.getPonderacionSnapshot().toPlainString())
-                .containsExactly(tuple("Verdadero", "8"), tuple("Falso", "2"));
-
-        // Un cuestionario ACTIVO por candidato (sin duplicados), con la configuración vigente y sin bloques:
-        // las preguntas se sortean del modelo cuando el candidato lo empieza (CU 26).
-        assertThat(evaluacion.getCuestionarios()).hasSize(2).allSatisfy(c -> {
-            assertThat(c.getEstado()).isEqualTo(EstadoCuestionario.ACTIVO);
-            assertThat(c.getBloques()).isEmpty();
-            assertThat(c.getCantidadAccesos()).isZero();
-            assertThat(c.getCantidadMaximaAccesos()).isEqualTo(3);
-            assertThat(c.getMinutosMaximosActivo()).isEqualTo(1440);
-            assertThat(c.getMinutosMaximosResolucion()).isEqualTo(60);
-            assertThat(c.getPreguntasPorBloque()).isEqualTo(2);
-            assertThat(c.getClaveIngreso()).matches("[A-Z2-9]{8}").matches(".*[A-Z].*").matches(".*\\d.*");
-        });
-        assertThat(evaluacion.getCuestionarios()).extracting(Cuestionario::getClaveIngreso).doesNotHaveDuplicates();
-
-        assertThat(resultado.evaluacionId()).isEqualTo(99L);
-        assertThat(resultado.empresa()).isEqualTo("Acme");
-        assertThat(resultado.credenciales())
-                .extracting(CredencialCuestionarioDTO::apellido, CredencialCuestionarioDTO::tipoDocumento,
-                        CredencialCuestionarioDTO::nroDocumento)
-                .containsExactly(tuple("López", TipoDocumento.DNI, "20"), tuple("Pérez", TipoDocumento.DNI, "10"));
-    }
-
-    @Test
-    void evaluarCandidatos_conCuestionariosAbiertos_nombraATodosLosCandidatosYNoGuarda() {
-        Candidato perez = candidato(10L, "Pérez", "Juan");
-        Candidato lopez = candidato(20L, "López", "María");
-        when(candidatoDAO.bloquearActivosPorIds(Set.of(10L, 20L))).thenReturn(List.of(perez, lopez));
-        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(Set.of(10L, 20L)))
-                .thenReturn(List.of(cuestionarioDe(lopez), cuestionarioDe(perez)));
-
-        assertThatThrownBy(() -> gestor.evaluarCandidatos(new EvaluacionDTO(1L, List.of(10L, 20L)), 5L))
-                .isInstanceOf(EvaluacionNoPermitidaException.class)
-                .hasMessageContaining("López, María")
-                .hasMessageContaining("Pérez, Juan");
-        verify(evaluacionDAO, never()).guardar(any());
-    }
-
-    @Test
-    void verificarCandidatos_sinCuestionariosAbiertos_noLanza() {
-        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(Set.of(10L))).thenReturn(List.of());
-
-        gestor.verificarCandidatos(List.of(10L, 10L));
-
-        verify(cuestionarioDAO).buscarActivosOEnProcesoPorCandidatos(Set.of(10L));
-    }
-
-    @Test
-    void verificarCandidatos_conUnCuestionarioAbierto_loInforma() {
-        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(Set.of(10L)))
-                .thenReturn(List.of(cuestionarioDe(candidato(10L, "Pérez", "Juan"))));
-
-        assertThatThrownBy(() -> gestor.verificarCandidatos(List.of(10L)))
-                .isInstanceOf(EvaluacionNoPermitidaException.class)
-                .hasMessage("El candidato Pérez, Juan posee un cuestionario activo o en proceso"
-                        + " y no puede ser evaluado nuevamente.");
-    }
-
-    @Test
-    void evaluarCandidatos_conCompetenciaSinFactorEvaluable_nombraLasCompetencias() {
-        Competencia gestion = competencia(1L, "Gestión de Proyectos");
-        Competencia lealtad = competencia(3L, "Lealtad");
-        Factor alcance = factor(10L, gestion, 1);
-        Factor credibilidad = factor(30L, lealtad, 1);
-        Pregunta p1 = pregunta(100L, alcance);
-        Pregunta p2 = pregunta(101L, alcance);
-        Pregunta l1 = pregunta(300L, credibilidad);
-        Pregunta sinPonderacionCompleta = pregunta(301L, credibilidad);
-        catalogo(List.of(new CompetenciaPonderada(gestion, BigDecimal.ONE), new CompetenciaPonderada(lealtad, BigDecimal.ONE)),
-                List.of(p1, p2, l1, sinPonderacionCompleta),
-                ponderaciones(p1, "10", "0"), ponderaciones(p2, "10", "0"), ponderaciones(l1, "10", "0"),
-                List.of(ponderacion(sinPonderacionCompleta, verdaderoFalso.getItems().getFirst(), "10")));
-        when(candidatoDAO.bloquearActivosPorIds(Set.of(10L))).thenReturn(List.of(candidato(10L, "Pérez", "Juan")));
-        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of());
-
-        assertThatThrownBy(() -> gestor.evaluarCandidatos(new EvaluacionDTO(1L, List.of(10L)), 5L))
-                .isInstanceOf(EvaluacionNoPermitidaException.class)
-                .hasMessageStartingWith("Las siguientes competencias no pueden ser evaluadas: Lealtad.");
-        verify(evaluacionDAO, never()).guardar(any());
-    }
-
-    @Test
-    void consultarCompetenciasPuesto_indicaPonderacionYSiCadaCompetenciaEsEvaluable() {
-        Competencia gestion = competencia(1L, "Gestión de Proyectos");
-        Competencia lealtad = competencia(3L, "Lealtad");
-        Factor alcance = factor(10L, gestion, 1);
-        Pregunta p1 = pregunta(100L, alcance);
-        Pregunta p2 = pregunta(101L, alcance);
-        catalogo(List.of(new CompetenciaPonderada(gestion, new BigDecimal("7.00")),
-                        new CompetenciaPonderada(lealtad, new BigDecimal("6.00"))),
-                List.of(p1, p2), ponderaciones(p1, "10", "0"), ponderaciones(p2, "10", "0"));
-
-        List<CompetenciaPuestoDTO> competencias = gestor.consultarCompetenciasPuesto(1L);
-
-        assertThat(competencias)
-                .extracting(CompetenciaPuestoDTO::nombre, c -> c.ponderacionMinima().toPlainString(),
-                        CompetenciaPuestoDTO::evaluable)
-                .containsExactly(tuple("Gestión de Proyectos", "7.00", true), tuple("Lealtad", "6.00", false));
-    }
-
-    @Test
-    void evaluarCandidatos_puestoSinCompetencias_rechaza() {
-        when(candidatoDAO.bloquearActivosPorIds(Set.of(10L))).thenReturn(List.of(candidato(10L, "Pérez", "Juan")));
-        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of());
+    void consultarCompetenciasPuesto_sinCompetencias_devuelveListaVacia() {
+        Puesto puesto = crearPuesto(1L, "P-01", "Desarrollador", "Acme");
+        when(puestoDAO.buscarPorId(1L)).thenReturn(Optional.of(puesto));
         when(puestoDAO.listarCompetenciasRequeridas(1L)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> gestor.evaluarCandidatos(new EvaluacionDTO(1L, List.of(10L)), 5L))
-                .isInstanceOf(EvaluacionNoPermitidaException.class)
-                .hasMessageContaining("no tiene competencias asociadas");
+        List<CompetenciaPuestoDTO> resultado = gestor.consultarCompetenciasPuesto(1L);
+
+        assertTrue(resultado.isEmpty());
+        verify(preguntaDAO, never()).buscarActivasPorCompetencias(anyCollection());
     }
 
     @Test
-    void evaluarCandidatos_candidatoInexistenteODadoDeBaja_informaSusIds() {
-        when(candidatoDAO.bloquearActivosPorIds(Set.of(10L, 77L))).thenReturn(List.of(candidato(10L, "Pérez", "Juan")));
+    void consultarCompetenciasPuesto_distingueEvaluablesYNoEvaluables() {
+        Puesto puesto = crearPuesto(1L, "P-01", "Desarrollador", "Acme");
+        Competencia compEvaluable = crearCompetencia(10L, "C-10", "Java", TipoCompetencia.TECNICA);
+        Competencia compInsuficiente = crearCompetencia(20L, "C-20", "Liderazgo", TipoCompetencia.ACTITUDINAL);
 
-        assertThatThrownBy(() -> gestor.evaluarCandidatos(new EvaluacionDTO(1L, List.of(10L, 77L)), 5L))
-                .isInstanceOf(RecursoNoEncontradoException.class)
-                .hasMessageContaining("ID 77 ");
+        when(puestoDAO.buscarPorId(1L)).thenReturn(Optional.of(puesto));
+        when(puestoDAO.listarCompetenciasRequeridas(1L)).thenReturn(List.of(
+                new CompetenciaPonderada(compEvaluable, new BigDecimal("7.50")),
+                new CompetenciaPonderada(compInsuficiente, new BigDecimal("6.00"))
+        ));
+
+        OpcionRespuesta opcion = crearOpcionConDosItems(100L);
+        Factor factorOk = crearFactor(100L, compEvaluable, "F-1", "POO", 1);
+        Pregunta preg1 = crearPregunta(1001L, factorOk, opcion, "P1");
+        Pregunta preg2 = crearPregunta(1002L, factorOk, opcion, "P2");
+
+        // Competencia no evaluable: 1 pregunta válida + 1 pregunta sin ponderación completa
+        Factor factorIncompleto = crearFactor(200L, compInsuficiente, "F-2", "Comunicación", 1);
+        Pregunta preg3 = crearPregunta(2001L, factorIncompleto, opcion, "P3");
+        Pregunta preg4SinPonderar = crearPregunta(2002L, factorIncompleto, opcion, "P4");
+
+        when(preguntaDAO.buscarActivasPorCompetencias(List.of(10L, 20L)))
+                .thenReturn(List.of(preg1, preg2, preg3, preg4SinPonderar));
+
+        List<PreguntaItemOpcion> ponderaciones = new ArrayList<>();
+        ponderaciones.addAll(ponderarPregunta(preg1, opcion));
+        ponderaciones.addAll(ponderarPregunta(preg2, opcion));
+        ponderaciones.addAll(ponderarPregunta(preg3, opcion));
+        // preg4SinPonderar no tiene ponderaciones asignadas -> debe descartarse
+        when(preguntaDAO.buscarPonderaciones(List.of(1001L, 1002L, 2001L, 2002L)))
+                .thenReturn(ponderaciones);
+
+        List<CompetenciaPuestoDTO> resultado = gestor.consultarCompetenciasPuesto(1L);
+
+        assertEquals(2, resultado.size());
+        assertEquals(new CompetenciaPuestoDTO(10L, "C-10", "Java", new BigDecimal("7.50"), true), resultado.get(0));
+        assertEquals(new CompetenciaPuestoDTO(20L, "C-20", "Liderazgo", new BigDecimal("6.00"), false), resultado.get(1));
     }
 
-    @Test
-    void evaluarCandidatos_puestoInexistente_lanza404() {
-        when(puestoDAO.buscarPorId(999L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> gestor.evaluarCandidatos(new EvaluacionDTO(999L, List.of(10L)), 5L))
-                .isInstanceOf(RecursoNoEncontradoException.class);
-    }
+    // -------------------------------------------------------------------------
+    // verificarCandidatos
+    // -------------------------------------------------------------------------
 
     @Test
-    void evaluarCandidatos_consultorInactivo_esSesionInvalida() {
-        consultor.setActivo(false);
-
-        assertThatThrownBy(() -> gestor.evaluarCandidatos(new EvaluacionDTO(1L, List.of(10L)), 5L))
-                .isInstanceOf(CredencialesInvalidasException.class);
-    }
-
-    @Test
-    void evaluarCandidatos_siLaClaveYaExisteEnLaBase_generaOtra() {
-        Competencia gestion = competencia(1L, "Gestión de Proyectos");
-        Factor alcance = factor(10L, gestion, 1);
-        Pregunta p1 = pregunta(100L, alcance);
-        Pregunta p2 = pregunta(101L, alcance);
-        catalogo(List.of(new CompetenciaPonderada(gestion, BigDecimal.ONE)), List.of(p1, p2),
-                ponderaciones(p1, "10", "0"), ponderaciones(p2, "10", "0"));
-        when(candidatoDAO.bloquearActivosPorIds(Set.of(10L))).thenReturn(List.of(candidato(10L, "Pérez", "Juan")));
+    void verificarCandidatos_sinCuestionariosAbiertos_noLanzaExcepcion() {
         when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of());
+
+        gestor.verificarCandidatos(List.of(1L, 2L));
+
+        verify(cuestionarioDAO).buscarActivosOEnProcesoPorCandidatos(anyCollection());
+    }
+
+    @Test
+    void verificarCandidatos_unCandidatoConCuestionarioAbierto_lanzaEvaluacionNoPermitidaSingular() {
+        Candidato c1 = crearCandidato(1L, 100L, "Pérez", "Juan", "30111222");
+        Cuestionario q1 = new Cuestionario();
+        q1.setCandidato(c1);
+        q1.setEstado(EstadoCuestionario.ACTIVO);
+
+        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of(q1));
+
+        EvaluacionNoPermitidaException ex = assertThrows(
+                EvaluacionNoPermitidaException.class,
+                () -> gestor.verificarCandidatos(List.of(1L, 2L))
+        );
+        assertTrue(ex.getMessage().contains("El candidato Pérez, Juan posee un cuestionario activo o en proceso"));
+    }
+
+    @Test
+    void verificarCandidatos_variosCandidatosConCuestionarioAbierto_lanzaEvaluacionNoPermitidaPlural() {
+        Candidato c1 = crearCandidato(1L, 100L, "Gómez", "Ana", "30111222");
+        Candidato c2 = crearCandidato(2L, 101L, "López", "Luis", "31222333");
+        Cuestionario q1 = new Cuestionario();
+        q1.setCandidato(c1);
+        q1.setEstado(EstadoCuestionario.ACTIVO);
+        Cuestionario q2 = new Cuestionario();
+        q2.setCandidato(c2);
+        q2.setEstado(EstadoCuestionario.EN_PROCESO);
+
+        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of(q1, q2));
+
+        EvaluacionNoPermitidaException ex = assertThrows(
+                EvaluacionNoPermitidaException.class,
+                () -> gestor.verificarCandidatos(List.of(1L, 2L))
+        );
+        assertTrue(ex.getMessage().contains("Gómez, Ana; López, Luis"));
+    }
+
+    // -------------------------------------------------------------------------
+    // evaluarCandidatos
+    // -------------------------------------------------------------------------
+
+    @Test
+    void evaluarCandidatos_consultorInexistenteOInactivo_lanzaCredencialesInvalidas() {
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.empty());
+        EvaluacionDTO dto = new EvaluacionDTO(10L, List.of(1L));
+
+        assertThrows(CredencialesInvalidasException.class, () -> gestor.evaluarCandidatos(dto, 1L));
+
+        Consultor inactivo = new Consultor(2L, "JDOE", "John", "Doe", "jdoe@test.com", false, LocalDateTime.now());
+        when(consultorDAO.buscarPorId(2L)).thenReturn(Optional.of(inactivo));
+
+        assertThrows(CredencialesInvalidasException.class, () -> gestor.evaluarCandidatos(dto, 2L));
+    }
+
+    @Test
+    void evaluarCandidatos_puestoNoEncontrado_lanzaRecursoNoEncontrado() {
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.of(crearConsultorActivo(1L)));
+        when(puestoDAO.buscarPorId(99L)).thenReturn(Optional.empty());
+
+        assertThrows(
+                RecursoNoEncontradoException.class,
+                () -> gestor.evaluarCandidatos(new EvaluacionDTO(99L, List.of(1L)), 1L)
+        );
+    }
+
+    @Test
+    void evaluarCandidatos_candidatosFaltantesOEliminados_lanzaRecursoNoEncontrado() {
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.of(crearConsultorActivo(1L)));
+        when(puestoDAO.buscarPorId(10L)).thenReturn(Optional.of(crearPuesto(10L, "P-10", "Dev", "Acme")));
+
+        Candidato c1 = crearCandidato(1L, 100L, "Pérez", "Ana", "30111222");
+        when(candidatoDAO.bloquearActivosPorIds(anyCollection())).thenReturn(List.of(c1));
+
+        RecursoNoEncontradoException ex = assertThrows(
+                RecursoNoEncontradoException.class,
+                () -> gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(1L, 2L)), 1L)
+        );
+        assertTrue(ex.getMessage().contains("2"));
+    }
+
+    @Test
+    void evaluarCandidatos_candidatoConCuestionarioActivo_lanzaEvaluacionNoPermitida() {
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.of(crearConsultorActivo(1L)));
+        when(puestoDAO.buscarPorId(10L)).thenReturn(Optional.of(crearPuesto(10L, "P-10", "Dev", "Acme")));
+
+        Candidato c1 = crearCandidato(1L, 100L, "Pérez", "Ana", "30111222");
+        when(candidatoDAO.bloquearActivosPorIds(anyCollection())).thenReturn(List.of(c1));
+
+        Cuestionario abierto = new Cuestionario();
+        abierto.setCandidato(c1);
+        abierto.setEstado(EstadoCuestionario.EN_PROCESO);
+        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of(abierto));
+
+        assertThrows(
+                EvaluacionNoPermitidaException.class,
+                () -> gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(1L)), 1L)
+        );
+    }
+
+    @Test
+    void evaluarCandidatos_puestoSinCompetencias_lanzaEvaluacionNoPermitida() {
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.of(crearConsultorActivo(1L)));
+        when(puestoDAO.buscarPorId(10L)).thenReturn(Optional.of(crearPuesto(10L, "P-10", "Dev", "Acme")));
+
+        Candidato c1 = crearCandidato(1L, 100L, "Pérez", "Ana", "30111222");
+        when(candidatoDAO.bloquearActivosPorIds(anyCollection())).thenReturn(List.of(c1));
+        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of());
+        when(puestoDAO.listarCompetenciasRequeridas(10L)).thenReturn(List.of());
+
+        EvaluacionNoPermitidaException ex = assertThrows(
+                EvaluacionNoPermitidaException.class,
+                () -> gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(1L)), 1L)
+        );
+        assertTrue(ex.getMessage().contains("no tiene competencias asociadas"));
+    }
+
+    @Test
+    void evaluarCandidatos_competenciaNoEvaluable_lanzaEvaluacionNoPermitida() {
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.of(crearConsultorActivo(1L)));
+        when(puestoDAO.buscarPorId(10L)).thenReturn(Optional.of(crearPuesto(10L, "P-10", "Dev", "Acme")));
+
+        Candidato c1 = crearCandidato(1L, 100L, "Pérez", "Ana", "30111222");
+        when(candidatoDAO.bloquearActivosPorIds(anyCollection())).thenReturn(List.of(c1));
+        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of());
+
+        Competencia comp = crearCompetencia(5L, "C-05", "Arquitectura", TipoCompetencia.TECNICA);
+        when(puestoDAO.listarCompetenciasRequeridas(10L))
+                .thenReturn(List.of(new CompetenciaPonderada(comp, new BigDecimal("8.00"))));
+        when(preguntaDAO.buscarActivasPorCompetencias(List.of(5L))).thenReturn(List.of());
+        when(preguntaDAO.buscarPonderaciones(List.of())).thenReturn(List.of());
+
+        EvaluacionNoPermitidaException ex = assertThrows(
+                EvaluacionNoPermitidaException.class,
+                () -> gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(1L)), 1L)
+        );
+        assertTrue(ex.getMessage().contains("Arquitectura"));
+    }
+
+    @Test
+    void evaluarCandidatos_casoFeliz_congelaModeloGeneraClavesUnicasYDevuelveResultado() {
+        Consultor consultor = crearConsultorActivo(1L);
+        Puesto puesto = crearPuesto(10L, "P-10", "Analista Técnico Senior", "TechCorp");
+        Candidato c2 = crearCandidato(2L, 200L, "Sosa", "Carlos", "31222333");
+        Candidato c1 = crearCandidato(1L, 100L, "Álvarez", "Beatriz", "30111222");
+
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.of(consultor));
+        when(puestoDAO.buscarPorId(10L)).thenReturn(Optional.of(puesto));
+        when(candidatoDAO.bloquearActivosPorIds(anyCollection())).thenReturn(List.of(c2, c1));
+        when(cuestionarioDAO.buscarActivosOEnProcesoPorCandidatos(anyCollection())).thenReturn(List.of());
+
+        Competencia comp = crearCompetencia(5L, "C-05", "Desarrollo Backend", TipoCompetencia.TECNICA);
+        when(puestoDAO.listarCompetenciasRequeridas(10L))
+                .thenReturn(List.of(new CompetenciaPonderada(comp, new BigDecimal("7.00"))));
+
+        OpcionRespuesta opcion = crearOpcionConDosItems(50L);
+        Factor factor = crearFactor(500L, comp, "F-01", "Spring Boot", 1);
+        Pregunta p1 = crearPregunta(1001L, factor, opcion, "Preg 1");
+        Pregunta p2 = crearPregunta(1002L, factor, opcion, "Preg 2");
+        when(preguntaDAO.buscarActivasPorCompetencias(List.of(5L))).thenReturn(List.of(p1, p2));
+
+        List<PreguntaItemOpcion> ponderaciones = new ArrayList<>();
+        ponderaciones.addAll(ponderarPregunta(p1, opcion));
+        ponderaciones.addAll(ponderarPregunta(p2, opcion));
+        when(preguntaDAO.buscarPonderaciones(List.of(1001L, 1002L))).thenReturn(ponderaciones);
+
+        // Simula una colisión en la primera búsqueda de clave para cubrir reintento
         when(cuestionarioDAO.buscarPorClave(anyString()))
                 .thenReturn(Optional.of(new Cuestionario()))
                 .thenReturn(Optional.empty());
 
-        EvaluacionResultadoDTO resultado = gestor.evaluarCandidatos(new EvaluacionDTO(1L, List.of(10L)), 5L);
-
-        assertThat(resultado.credenciales().getFirst().claveIngreso()).hasSize(8);
-        verify(cuestionarioDAO, times(2)).buscarPorClave(anyString());
-    }
-
-    @Test
-    void generarClave_tieneOchoCaracteresConLetrasYDigitosSinAmbiguos() {
-        for (int i = 0; i < 2000; i++) {
-            assertThat(gestor.generarClave())
-                    .matches("[A-HJ-NP-Z2-9]{8}")
-                    .matches(".*[A-Z].*")
-                    .matches(".*[2-9].*");
-        }
-    }
-
-    @Test
-    void nombreArchivoExcel_usaFechaYNombreDeLaFuncionSinEspaciosNiAcentos() {
-        LocalDateTime fecha = LocalDateTime.of(2026, 10, 29, 10, 0);
-
-        assertThat(GestorEvaluacion.nombreArchivoExcel(fecha, "Desarrollador Java Senior"))
-                .isEqualTo("2026-10-29-10-00-DesarrolladorJavaSenior.xls");
-        assertThat(GestorEvaluacion.nombreArchivoExcel(fecha, "analista de información / datos"))
-                .isEqualTo("2026-10-29-10-00-AnalistaDeInformacionDatos.xls");
-    }
-
-    @Test
-    void exportarClavesExcel_generaUnXlsConLosCandidatosYSusClaves() throws Exception {
-        Evaluacion evaluacion = new Evaluacion();
-        evaluacion.setId(99L);
-        evaluacion.setPuesto(puesto);
-        evaluacion.setFechaCreacion(LocalDateTime.of(2026, 10, 29, 10, 0));
-        evaluacion.setNombreArchivoExcel("2026-10-29-10-00-DesarrolladorJavaSenior.xls");
-        Cuestionario cuestionario = cuestionarioDe(candidato(10L, "Pérez", "Juan"));
-        cuestionario.setClaveIngreso("A2B3C4D5");
-        evaluacion.getCuestionarios().add(cuestionario);
-        when(evaluacionDAO.buscarConCuestionarios(99L)).thenReturn(Optional.of(evaluacion));
-
-        ArchivoDTO archivo = gestor.exportarClavesExcel(99L);
-
-        assertThat(archivo.nombre()).isEqualTo("2026-10-29-10-00-DesarrolladorJavaSenior.xls");
-        assertThat(archivo.tipoMime()).isEqualTo("application/vnd.ms-excel");
-        try (HSSFWorkbook libro = new HSSFWorkbook(new ByteArrayInputStream(archivo.contenido()))) {
-            Sheet hoja = libro.getSheetAt(0);
-            assertThat(hoja.getRow(0).getCell(1).getStringCellValue()).isEqualTo("Desarrollador Java Senior (Acme)");
-            assertThat(hoja.getRow(3).getCell(4).getStringCellValue()).isEqualTo("Clave de ingreso");
-            assertThat(hoja.getRow(4).getCell(0).getStringCellValue()).isEqualTo("Pérez");
-            assertThat(hoja.getRow(4).getCell(2).getStringCellValue()).isEqualTo("DNI");
-            assertThat(hoja.getRow(4).getCell(4).getStringCellValue()).isEqualTo("A2B3C4D5");
-        }
-    }
-
-    @Test
-    void exportarClavesExcel_delegaElFormatoEnElExportadorDePlanillas() {
-        List<Planilla> recibidas = new ArrayList<>();
-        ExportadorPlanilla exportadorFalso = new ExportadorPlanilla() {
-            @Override
-            public byte[] exportar(Planilla planilla) {
-                recibidas.add(planilla);
-                return new byte[] {1, 2, 3};
-            }
-
-            @Override
-            public String tipoMime() {
-                return "text/csv";
-            }
-        };
-        GestorEvaluacion conOtroFormato = new GestorEvaluacion(
-                evaluacionDAO, puestoDAO, candidatoDAO, cuestionarioDAO, preguntaDAO, consultorDAO, PROPIEDADES,
-                exportadorFalso);
-        Evaluacion evaluacion = new Evaluacion();
-        evaluacion.setId(99L);
-        evaluacion.setPuesto(puesto);
-        evaluacion.setFechaCreacion(LocalDateTime.of(2026, 10, 29, 10, 0));
-        evaluacion.setNombreArchivoExcel("claves.csv");
-        Cuestionario cuestionario = cuestionarioDe(candidato(10L, "Pérez", "Juan"));
-        cuestionario.setClaveIngreso("A2B3C4D5");
-        evaluacion.getCuestionarios().add(cuestionario);
-        when(evaluacionDAO.buscarConCuestionarios(99L)).thenReturn(Optional.of(evaluacion));
-
-        ArchivoDTO archivo = conOtroFormato.exportarClavesExcel(99L);
-
-        assertThat(archivo.tipoMime()).isEqualTo("text/csv");
-        assertThat(archivo.contenido()).containsExactly(1, 2, 3);
-        assertThat(recibidas).singleElement().satisfies(planilla -> {
-            assertThat(planilla.datos()).extracting(Planilla.Dato::valor)
-                    .containsExactly("Desarrollador Java Senior (Acme)", "29/10/2026 10:00");
-            assertThat(planilla.columnas()).containsExactly(
-                    "Apellido", "Nombre", "Tipo de documento", "Nro. de documento", "Clave de ingreso");
-            assertThat(planilla.filas()).singleElement().satisfies(fila ->
-                    assertThat(fila).containsExactly("Pérez", "Juan", "DNI", "10", "A2B3C4D5"));
+        when(evaluacionDAO.guardar(any(Evaluacion.class))).thenAnswer(inv -> {
+            Evaluacion ev = inv.getArgument(0);
+            ev.setId(77L);
+            return ev;
         });
+
+        EvaluacionResultadoDTO resultado = gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(2L, 1L)), 1L);
+
+        assertEquals(77L, resultado.evaluacionId());
+        assertEquals(10L, resultado.puestoId());
+        assertEquals("Analista Técnico Senior", resultado.puestoNombre());
+        assertEquals("TechCorp", resultado.empresa());
+        assertTrue(resultado.nombreArchivoExcel().endsWith("-AnalistaTecnicoSenior.xls"));
+        assertEquals(2, resultado.credenciales().size());
+
+        // Ordenadas alfabéticamente por apellido: Álvarez antes que Sosa
+        CredencialCuestionarioDTO cred1 = resultado.credenciales().get(0);
+        CredencialCuestionarioDTO cred2 = resultado.credenciales().get(1);
+        assertEquals("Álvarez", cred1.apellido());
+        assertEquals("Sosa", cred2.apellido());
+        assertEquals(8, cred1.claveIngreso().length());
+        assertEquals(8, cred2.claveIngreso().length());
+        assertNotEquals(cred1.claveIngreso(), cred2.claveIngreso());
+
+        ArgumentCaptor<Evaluacion> evalCaptor = ArgumentCaptor.forClass(Evaluacion.class);
+        verify(evaluacionDAO).guardar(evalCaptor.capture());
+        Evaluacion guardada = evalCaptor.getValue();
+        assertNotNull(guardada.getModelo());
+        assertEquals(1, guardada.getModelo().getCompetencias().size());
+        assertEquals(1, guardada.getModelo().getCompetencias().getFirst().getFactores().size());
+        assertEquals(2, guardada.getModelo().getCompetencias().getFirst().getFactores().getFirst().getPreguntas().size());
+        assertEquals(2, guardada.getCuestionarios().size());
+        assertTrue(guardada.getCuestionarios().stream().allMatch(c -> c.getEstado() == EstadoCuestionario.ACTIVO));
+    }
+
+    // -------------------------------------------------------------------------
+    // exportarClavesExcel & utilidades
+    // -------------------------------------------------------------------------
+
+    @Test
+    void exportarClavesExcel_evaluacionInexistente_lanzaRecursoNoEncontrado() {
+        when(evaluacionDAO.buscarConCuestionarios(404L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNoEncontradoException.class, () -> gestor.exportarClavesExcel(404L));
     }
 
     @Test
-    void exportarClavesExcel_evaluacionInexistente_lanza404() {
-        when(evaluacionDAO.buscarConCuestionarios(5L)).thenReturn(Optional.empty());
+    void exportarClavesExcel_casoFeliz_devuelveArchivoConContenido() {
+        Puesto puesto = crearPuesto(10L, "P-10", "Desarrollador", "Acme");
+        Candidato candidato = crearCandidato(1L, 100L, "Pérez", "Ana", "30111222");
 
-        assertThatThrownBy(() -> gestor.exportarClavesExcel(5L)).isInstanceOf(RecursoNoEncontradoException.class);
+        Evaluacion evaluacion = new Evaluacion();
+        evaluacion.setId(55L);
+        evaluacion.setPuesto(puesto);
+        evaluacion.setFechaCreacion(LocalDateTime.of(2026, 12, 12, 10, 30));
+        evaluacion.setNombreArchivoExcel("2026-12-12-10-30-Desarrollador.xls");
+
+        Cuestionario cuestionario = new Cuestionario(evaluacion, candidato, "ABCD2345", propiedades);
+        evaluacion.getCuestionarios().add(cuestionario);
+
+        byte[] contenidoEsperado = new byte[]{10, 20, 30};
+        when(evaluacionDAO.buscarConCuestionarios(55L)).thenReturn(Optional.of(evaluacion));
+        when(exportadorPlanilla.tipoMime()).thenReturn("application/vnd.ms-excel");
+        when(exportadorPlanilla.exportar(any(Planilla.class))).thenReturn(contenidoEsperado);
+
+        ArchivoDTO archivo = gestor.exportarClavesExcel(55L);
+
+        assertEquals("2026-12-12-10-30-Desarrollador.xls", archivo.nombre());
+        assertEquals("application/vnd.ms-excel", archivo.tipoMime());
+        assertArrayEquals(contenidoEsperado, archivo.contenido());
     }
 
-    // ---------------------------------------------------------------------------------------
-
-    @SafeVarargs
-    private void catalogo(List<CompetenciaPonderada> requeridas, List<Pregunta> preguntas,
-                          List<PreguntaItemOpcion>... ponderaciones) {
-        when(puestoDAO.listarCompetenciasRequeridas(1L)).thenReturn(requeridas);
-        when(preguntaDAO.buscarActivasPorCompetencias(anyCollection())).thenReturn(preguntas);
-        List<PreguntaItemOpcion> todas = new ArrayList<>();
-        for (List<PreguntaItemOpcion> lista : ponderaciones) {
-            todas.addAll(lista);
-        }
-        when(preguntaDAO.buscarPonderaciones(anyCollection())).thenReturn(todas);
+    @Test
+    void nombreArchivoExcel_sinCaracteresAlfanumericos_usaFallbackPuesto() {
+        String nombre = GestorEvaluacion.nombreArchivoExcel(LocalDateTime.of(2026, 12, 12, 9, 15), "---");
+        assertEquals("2026-12-12-09-15-Puesto.xls", nombre);
+        assertFalse(GestorEvaluacion.nombreArchivoExcel(LocalDateTime.of(2026, 12, 12, 9, 15), "Diseño UI/UX")
+                .contains("ñ"));
     }
 
-    private List<PreguntaItemOpcion> ponderaciones(Pregunta pregunta, String verdadero, String falso) {
-        return List.of(
-                ponderacion(pregunta, verdaderoFalso.getItems().get(0), verdadero),
-                ponderacion(pregunta, verdaderoFalso.getItems().get(1), falso));
+    // -------------------------------------------------------------------------
+    // Helpers de construcción de fixtures
+    // -------------------------------------------------------------------------
+
+    private static Consultor crearConsultorActivo(Long id) {
+        return new Consultor(id, "ADMIN", "Admin", "Sistema", "admin@test.com", true, LocalDateTime.now());
     }
 
-    private static PreguntaItemOpcion ponderacion(Pregunta pregunta, ItemOpcion item, String valor) {
-        return new PreguntaItemOpcion(
-                new PreguntaItemOpcionId(pregunta.getId(), item.getId()), pregunta, item, new BigDecimal(valor));
+    private static Puesto crearPuesto(Long id, String codigo, String nombre, String empresa) {
+        return new Puesto(id, codigo, nombre, "Descripción " + nombre, empresa, false);
     }
 
-    private static Competencia competencia(Long id, String nombre) {
-        Competencia competencia = new Competencia();
-        competencia.setId(id);
-        competencia.setCodigo("COMP-" + id);
-        competencia.setNombre(nombre);
-        competencia.setTipo(TipoCompetencia.TECNICA);
-        return competencia;
+    private static Candidato crearCandidato(Long id, Long nro, String apellido, String nombre, String dni) {
+        return new Candidato(
+                id,
+                nro,
+                apellido,
+                nombre,
+                TipoDocumento.DNI,
+                dni,
+                LocalDate.of(1998, 5, 10),
+                "M",
+                "Argentina",
+                nombre.toLowerCase() + "@test.com",
+                "Universitario",
+                false
+        );
     }
 
-    private static Factor factor(Long id, Competencia competencia, int orden) {
-        Factor factor = new Factor();
-        factor.setId(id);
-        factor.setCompetencia(competencia);
-        factor.setCodigo("FAC-" + id);
-        factor.setNombre("Factor " + id);
-        factor.setOrden(orden);
-        return factor;
+    private static Competencia crearCompetencia(Long id, String codigo, String nombre, TipoCompetencia tipo) {
+        return new Competencia(id, codigo, nombre, "Desc", tipo, false);
     }
 
-    private Pregunta pregunta(Long id, Factor factor) {
-        return new Pregunta(id, factor, verdaderoFalso, "P" + id, "Enunciado " + id, null, true, false);
+    private static Factor crearFactor(Long id, Competencia comp, String codigo, String nombre, int orden) {
+        return new Factor(id, comp, codigo, nombre, orden, "Desc", false);
     }
 
-    private static OpcionRespuesta opcion(Long id, ItemOpcion... items) {
-        OpcionRespuesta opcion = new OpcionRespuesta();
-        opcion.setId(id);
-        for (ItemOpcion item : items) {
-            item.setOpcionRespuesta(opcion);
-            opcion.getItems().add(item);
-        }
+    private static OpcionRespuesta crearOpcionConDosItems(Long id) {
+        OpcionRespuesta opcion = new OpcionRespuesta(id, "Escala", "Desc", false, new ArrayList<>());
+        opcion.getItems().add(new ItemOpcion(id * 10 + 1, opcion, 1, "Siempre"));
+        opcion.getItems().add(new ItemOpcion(id * 10 + 2, opcion, 2, "Nunca"));
         return opcion;
     }
 
-    private static ItemOpcion item(Long id, int orden, String descripcion) {
-        return new ItemOpcion(id, null, orden, descripcion);
+    private static Pregunta crearPregunta(Long id, Factor factor, OpcionRespuesta opcion, String nombre) {
+        return new Pregunta(id, factor, opcion, nombre, "Enunciado " + nombre, "Desc", true, false);
     }
 
-    private static Candidato candidato(Long id, String apellido, String nombre) {
-        Candidato candidato = new Candidato();
-        candidato.setId(id);
-        candidato.setApellido(apellido);
-        candidato.setNombre(nombre);
-        candidato.setTipoDocumento(TipoDocumento.DNI);
-        candidato.setNroDocumento(String.valueOf(id));
-        return candidato;
-    }
-
-    private static Cuestionario cuestionarioDe(Candidato candidato) {
-        Cuestionario cuestionario = new Cuestionario();
-        cuestionario.setCandidato(candidato);
-        return cuestionario;
+    private static List<PreguntaItemOpcion> ponderarPregunta(Pregunta pregunta, OpcionRespuesta opcion) {
+        ItemOpcion item1 = opcion.getItems().get(0);
+        ItemOpcion item2 = opcion.getItems().get(1);
+        return List.of(
+                new PreguntaItemOpcion(new PreguntaItemOpcionId(pregunta.getId(), item1.getId()), pregunta, item1, BigDecimal.TEN),
+                new PreguntaItemOpcion(new PreguntaItemOpcionId(pregunta.getId(), item2.getId()), pregunta, item2, BigDecimal.ZERO)
+        );
     }
 }

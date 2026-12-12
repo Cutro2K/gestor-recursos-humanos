@@ -204,7 +204,6 @@ export function ModificarOpcionRespuestaModal({
       size="lg"
       style={{ maxHeight: "calc(100dvh - 2rem)" }}
       closeOnEscape={!guardando}
-      closeOnOutsideClick={false}
       showCloseButton={!guardando}
       actions={
         <>
