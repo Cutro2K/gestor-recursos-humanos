@@ -1,7 +1,7 @@
 # CU 021 – Dar de alta pregunta: plan de pruebas
 
 - **Actor:** consultor (`ADMIN` / `admin123`)
-- **Pantalla:** `/preguntas` → **Nueva pregunta** → página `/preguntas/nueva` ("Nueva Pregunta")
+- **Pantalla:** `/preguntas` → **Nueva pregunta** → diálogo "Dar de alta Pregunta"
 - **API:** `POST /api/preguntas`, `GET /api/competencias`, `GET /api/factores/competencia/{competenciaId}`, `GET /api/opciones-respuesta`, `GET /api/opciones-respuesta/{id}`
 - **Implementación:** completa, **sin** el botón "Generar con IA" (CU 033).
 
@@ -27,10 +27,9 @@ Cada alta exitosa crea una pregunta: cambiar el nombre en cada intento o recarga
 #### CP-21-01 · Alta exitosa con Verdadero/Falso (pasos 1 a 5)
 1. En `/preguntas`, presionar **Nueva pregunta**.
 
-**Esperado:** página "Nueva Pregunta" con **Competencia \***, **Factor \*** (deshabilitado hasta
-elegir competencia), **Nombre \***, **Enunciado \***, **Descripción**, **Estado \*** (Activa por
-defecto), **Opción de Respuesta \*** y los botones **Volver al listado**, **Cancelar** y
-**Guardar pregunta**.
+**Esperado:** diálogo "Dar de alta Pregunta" con **Competencia \***, **Factor \*** (deshabilitado
+hasta elegir competencia), **Nombre \***, **Enunciado \***, **Descripción**, **Estado \*** (Activa
+por defecto), **Opción de respuesta \*** y los botones **Cancelar** y **Guardar**.
 
 2. Competencia `CU21 Orientación a resultados`, Factor `CU21 Iniciativa`, Nombre
    `CU21 Propone mejoras`, Enunciado `¿Proponés mejoras sin que te lo pidan?`.
@@ -39,7 +38,7 @@ defecto), **Opción de Respuesta \*** y los botones **Volver al listado**, **Can
 **Esperado:** aparece la grilla **Ponderación por ítem \*** (columnas Orden, Opción y Puntaje
 (≥ 0)) con Verdadero y Falso, y el indicador "Total de puntajes 0 / 10".
 
-4. Puntajes Verdadero `10`, Falso `0` (el total pasa a "10 / 10") → **Guardar pregunta**.
+4. Puntajes Verdadero `10`, Falso `0` (el total pasa a "10 / 10") → **Guardar**.
 
 **Esperado:** diálogo "Pregunta creada" con "La pregunta se ha creado correctamente. ¿Desea cargar
 otra?" y los botones **No** y **Sí**. Los textos se guardan tal como se escribieron. En la base:
@@ -51,7 +50,7 @@ WHERE p.nombre = 'CU21 Propone mejoras' ORDER BY io.orden;
 
 5. **No**.
 
-**Esperado:** vuelve a `/preguntas`.
+**Esperado:** se cierra el diálogo y la grilla de `/preguntas` se actualiza.
 
 #### CP-21-02 · "Sí" a cargar otra
 1. Alta de Factor `CU21 Honestidad`, Nombre `CU21 Admite errores`, Enunciado `¿Admitís tus errores?`,
@@ -73,7 +72,7 @@ WHERE p.nombre = 'CU21 Propone mejoras' ORDER BY io.orden;
 ### Faltan datos
 
 #### CP-21-05 · Obligatorios vacíos
-1. Presionar **Guardar pregunta** sin completar nada.
+1. Presionar **Guardar** sin completar nada.
 
 **Esperado:** el navegador marca el primer campo obligatorio vacío (Competencia) con su aviso
 nativo ("Completa este campo" o "Selecciona un elemento de la lista") y no se llama a la API.
@@ -125,11 +124,10 @@ POST /api/preguntas
 |----|-----------|----------|
 | CP-21-11 | Longitudes | Nombre, Enunciado y Descripción no aceptan más de 50, 255 y 200 caracteres. |
 | CP-21-12 | Literales | Los textos se guardan tal como se escriben (no se pasan a mayúsculas). |
-| CP-21-13 | Cancelar | Cargar datos → **Cancelar** (o **Volver al listado**): vuelve a `/preguntas` y no se crea nada. |
+| CP-21-13 | Cancelar | Cargar datos → **Cancelar** (o la X): se cierra el diálogo y no se crea nada. |
 | CP-21-14 | "Generar con IA" (CU 033) | No existe el botón. |
 
 ## Diferencias con el enunciado
 
-- El alta es una página propia, no un diálogo sobre la gestión.
 - Los campos vacíos los detecta primero la validación nativa del navegador.
 - No está el botón "Generar con IA".

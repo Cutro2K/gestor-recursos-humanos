@@ -329,7 +329,7 @@ Los tres archivos elegidos como evidencia se prueban con **JUnit 5 + Mockito** (
 
 | Archivo de servicio | Clase de test | Tests | Líneas cubiertas | Ramas cubiertas |
 | :--- | :--- | :---: | :---: | :---: |
-| `service/GestorEvaluacion.java` (CU 25) | `GestorEvaluacionTests` | 17 | 201 / 203 — **99,0 %** | 52 / 58 — **89,7 %** |
+| `service/GestorEvaluacion.java` (CU 25) | `GestorEvaluacionTests` | 17 | 197 / 199 — **99,0 %** | 50 / 56 — **89,3 %** |
 | `service/GestorCuestionario.java` (CU 26) | `GestorCuestionarioTests` | 18 | 115 / 118 — **97,5 %** | 37 / 44 — **84,1 %** |
 | `service/GestorPreguntas.java` (CU 20–23) | `GestorPreguntasTests` | 30 | 135 / 135 — **100,0 %** | 54 / 58 — **93,1 %** |
 
@@ -346,17 +346,17 @@ El requisito pide tres archivos, pero la mayoría de los servicios también lo s
 | `GestorPuestos` (CU 08–09) | 98,4 % | 80,8 % |
 | `GestorOpcionesRespuesta` (CU 24, 29) | 98,3 % | 83,3 % |
 | `GestorCompetencias` (CU 12–13) | 97,8 % | 70,0 % |
-| `GestorCandidatos` (CU 06) | 95,4 % | 92,3 % |
+| `GestorCandidatos` (CU 06) | 95,1 % | 92,3 % |
 | `cuestionario/CuestionarioBuilder` (patrón Builder) | 98,4 % | 90,9 % |
 | `puntaje/PuntajePromedio` (patrón Strategy) | 100,0 % | 100,0 % |
 | `planilla/PlanillaXlsAdapter` (patrón Adapter) | 94,4 % | 100,0 % |
 | `GestorAutenticacion` (CU 01) | 66,2 % | 41,7 % |
 
-**Total de `com.deso.api.service` y sus subpaquetes:** 96,2 % de líneas (1277 / 1327), 95,3 % de instrucciones y 83,9 % de ramas.
+**Total de `com.deso.api.service` y sus subpaquetes:** 96,2 % de líneas (1281 / 1331), 95,4 % de instrucciones y 83,8 % de ramas.
 
 #### Evidencia
 
-Corrida del 12/12/2026 sobre la rama `develop` (con los tests de #35), ejecutando solo los tests unitarios de servicio: **214 tests en 14 clases, 0 fallos, 0 errores**.
+Corrida del 13/12/2026 sobre `develop` más el refactor de Swagger y SOLID (#40), ejecutando solo los tests unitarios de servicio: **214 tests en 14 clases, 0 fallos, 0 errores**.
 
 ![Reporte de JaCoCo del paquete com.deso.api.service](api/docs/cobertura/jacoco-servicios.png)
 

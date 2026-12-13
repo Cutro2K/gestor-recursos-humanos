@@ -80,13 +80,13 @@ todas las preguntas.
 ### Rama 3.A: Nueva pregunta
 
 #### CP-20-09 · Nueva → CU 021 → la grilla se actualiza
-1. **Nueva pregunta** (abre la página `/preguntas/nueva`): Competencia `CU20 Trabajo en equipo`,
+1. **Nueva pregunta** (abre el diálogo "Dar de alta Pregunta"): Competencia `CU20 Trabajo en equipo`,
    Factor `CU20 Colaboración`, Nombre `CU20 Pide ayuda`, Enunciado `¿Pedís ayuda cuando la
-   necesitás?`, Opción `CU20_VF` con puntajes `10` y `0` → **Guardar pregunta**.
+   necesitás?`, Opción `CU20_VF` con puntajes `10` y `0` → **Guardar**.
 2. En el diálogo "Pregunta creada", responder **No**.
 3. Buscar Nombre `pide ayuda`.
 
-**Esperado:** se vuelve a `/preguntas` y la búsqueda muestra la pregunta nueva.
+**Esperado:** se cierra el diálogo y la búsqueda muestra la pregunta nueva.
 
 ### Rama 5.A: Modificar
 

@@ -1,7 +1,7 @@
 # CU 009 – Dar de alta puesto o función: plan de pruebas
 
 - **Actor:** consultor (`ADMIN` / `admin123`)
-- **Pantalla:** `/puestos` → **Nuevo puesto** → página `/puestos/nuevo` ("Nuevo puesto")
+- **Pantalla:** `/puestos` → **Nuevo puesto** → diálogo "Dar de alta Puesto"
 - **API:** `POST /api/puestos`, `GET /api/competencias`
 - **Implementación:** completa.
 
@@ -22,7 +22,7 @@ Cada alta exitosa crea un puesto nuevo. Usar un código y nombre distintos en ca
 ### Flujo principal
 
 #### CP-09-01 · Alta exitosa y "No" a cargar otro (pasos 1 a 6)
-1. Presionar **Nuevo puesto** (paso 1). Verificar la sección **Datos principales** (**Código \***,
+1. Presionar **Nuevo puesto** (paso 1). Verificar el diálogo "Dar de alta Puesto" con la sección **Datos principales** (**Código \***,
    **Nombre del puesto \***, **Empresa \***, **Descripción \***) y la sección **Características del
    puesto** (Competencia, Ponderación, botones **Quitar** y **Agregar**, y la grilla), con
    **Cancelar** y **Aceptar**.
@@ -32,13 +32,12 @@ Cada alta exitosa crea un puesto nuevo. Usar un código y nombre distintos en ca
    `C09-COMP-02 - CU09 Oratoria` con `5.5`.
 4. **Aceptar** (paso 2).
 
-**Esperado (pasos 3 y 4):** diálogo "Puesto creado" con "El puesto se ha creado correctamente.
-¿Desea cargar otro?", el detalle "Se registró el puesto **C09-PUE-10 - CU09 ANALISTA COMERCIAL**
-con sus competencias." y los botones **No** y **Sí**.
+**Esperado (pasos 3 y 4):** el diálogo pasa a "Puesto creado" con "El puesto **C09-PUE-10 - CU09
+ANALISTA COMERCIAL** se ha creado correctamente. ¿Desea cargar otro?" y los botones **No** y **Sí**.
 
 5. **No** (paso 5).
 
-**Esperado:** vuelve a `/puestos`. Buscar `cu09` muestra el puesto nuevo. En la base:
+**Esperado:** se cierra el diálogo y la grilla se recarga. Buscar `cu09` muestra el puesto nuevo. En la base:
 ```sql
 SELECT p.codigo, c.codigo, pc.ponderacion_minima FROM puesto p
 JOIN puesto_competencia pc ON pc.puesto_id = p.id JOIN competencia c ON c.id = pc.competencia_id
@@ -49,12 +48,12 @@ Devuelve 2 filas (7.00 y 5.50).
 #### CP-09-02 · Rama 5.A: "Sí" a cargar otro
 1. Alta con `C09-PUE-11` / `CU09 ANALISTA DE PRECIOS` y una competencia. Responder **Sí**.
 
-**Esperado:** se cierra el diálogo y el formulario queda vacío (paso 1).
+**Esperado:** el diálogo vuelve al formulario vacío (paso 1).
 
 ### Rama 2.A: faltan datos
 
 #### CP-09-03 · Todo vacío
-1. Abrir la página de alta y presionar **Aceptar** sin completar nada.
+1. Abrir el diálogo de alta y presionar **Aceptar** sin completar nada.
 
 **Esperado:** toast "Omisión de campos obligatorios – Revisá los campos marcados antes de
 continuar." y, a la vez, "El código es obligatorio.", "El nombre del puesto es obligatorio.", "La
@@ -119,9 +118,8 @@ código 'C09-PUE-01'." Los datos se conservan.
 | CP-09-13 | Click y `Enter` tienen el mismo efecto | Con el formulario completo, foco en **Aceptar** + `Enter` | Registra igual. |
 | CP-09-14 | Literales en mayúsculas | Escribir `c09-pue-14` y `cu09 vendedor` con Bloq Mayús desactivado | El código se convierte a `C09-PUE-14` mientras se escribe. Nombre, empresa y descripción se guardan tal como se escriben. |
 | CP-09-15 | Longitudes | Escribir más de 20, 75, 100 y 1000 caracteres en Código, Nombre, Empresa y Descripción | Los campos no aceptan más que el límite. |
-| CP-09-16 | Cancelar | Cargar datos → **Cancelar** | Vuelve a `/puestos` sin guardar. |
+| CP-09-16 | Cancelar | Cargar datos → **Cancelar** (o la X) | Cierra el diálogo sin guardar. |
 
 ## Diferencias con el enunciado
 
-- El alta es una página propia, no un diálogo.
 - **Mayúsculas:** solo el código se pasa a mayúsculas; el resto se guarda tal como se escribe.
