@@ -181,8 +181,15 @@ La pestaña A no genera nada (solo existe la evaluación de la pestaña B).
 **Esperado:** el diálogo "Competencias que no pueden ser evaluadas" dice que el puesto tiene
 competencias sin ningún factor con al menos 2 preguntas activas y lista **CU25 Arquitectura de
 sistemas** y **CU25 Ética profesional** (9.A.1). CU25 Planificación de proyectos **no** figura
-(su factor Cronogramas tiene 2 preguntas). Al presionar **Aceptar** (9.A.2), el caso de uso
-termina y se vuelve al inicio (`/`) (9.A.3).
+(su factor Cronogramas tiene 2 preguntas). Al presionar **Aceptar** (9.A.2), el diálogo se cierra,
+el asistente sigue en el paso "Función o puesto" con el combo en "Seleccionar función o puesto…" y
+Ibarra sigue en la lista de candidatos. Escape o un clic fuera del diálogo tienen el mismo efecto
+que **Aceptar**.
+
+2. Elegir **CU25 Coordinador de Proyectos**.
+
+**Esperado:** se muestran sus competencias con la ponderación requerida, sin el diálogo de 9.A, y
+se puede seguir con **Siguiente**.
 
 > El caso "un puesto deja de ser evaluable por la baja de una pregunta" se prueba en el CU 023
 > (CP-23-02), con sus propios datos.
@@ -231,3 +238,5 @@ La evaluación ya está guardada.
 
 - **Paso 11:** las claves se ven recién **después** de Finalizar, porque se generan al guardar.
 - La rama 14.A no termina el CU automáticamente: quedan las claves a la vista con **Ir al inicio**.
+- **Rama 9.A.3:** el CU no finaliza. Al aceptar el aviso se deselecciona el puesto para que el
+  actor elija otro, así no se pierden los candidatos ya elegidos (PR #37).
