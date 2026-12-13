@@ -18,15 +18,17 @@ Repositorio oficial del Trabajo Práctico de la cátedra **Desarrollo de Softwar
 ```text
 gestor-recursos-humanos/
 ├── api/                 # Backend REST API en Java + Spring Boot (Puerto 8080)
-├── frontend/            # Aplicación Web en Next.js + TypeScript (Puerto 3000)
+├── casos-uso-test/      # Planes de prueba manual, uno por caso de uso
 ├── db/                  # Scripts SQL de creación de esquema y carga de datos (seed)
 │   ├── 01-schema.sql    # Creación de tablas y relaciones
 │   └── 02-data.sql      # Datos de prueba para todos los Casos de Uso
+├── diagramas/           # Diagramas de clases, secuencia, entidad-relación, despliegue y API
+├── frontend/            # Aplicación Web en Next.js + TypeScript (Puerto 3000)
+├── git-conventions/     # Guías de flujo de trabajo (Conventional Commits y Branches)
 ├── ldap/                # Configuración y usuarios iniciales para OpenLDAP (CU-01)
 ├── scripts/             # Scripts utilitarios (ej. generación de claves JWT RSA)
-├── docker-compose.yml   # Orquestación de PostgreSQL y OpenLDAP
-├── diagramas/           # Diagramas de Clases, Secuencia y Entidad-Relación
-└── git-conventions/     # Guías de flujo de trabajo (Conventional Commits y Branches)
+├── scrum/               # Backlog del proyecto (importación a Jira)
+└── docker-compose.yml   # Orquestación de PostgreSQL y OpenLDAP
 ```
 
 ---
@@ -37,16 +39,31 @@ Asegúrese de tener instaladas las siguientes herramientas antes de levantar el 
 
 * **Java JDK:** Versión 25 (o superior compatible con la configuración de `api/pom.xml`)
 * **Maven:** Incluido mediante el wrapper `./mvnw` dentro de `/api` (no requiere instalación global)
-* **Docker y Docker Compose:** *(Recomendado)* Para levantar automáticamente los servicios de base de datos (PostgreSQL 16) y directorio de usuarios (OpenLDAP).
+* **Docker y Docker Compose:** Para levantar los servicios de base de datos (PostgreSQL 16) y directorio de usuarios (OpenLDAP).
 * **OpenSSL:** Necesario para generar el par de claves RSA/JWT mediante el script provisto (incluido de forma estándar en Linux/macOS y en Git Bash para Windows).
-* **PostgreSQL:** Versión 14 o superior (solo si opta por una instalación manual sin Docker, corriendo en el puerto `5432`).
 * **Node.js:** Versión 22.12 o superior (junto con `npm`); se recomienda Node.js 24 para el frontend y ReactUILib.
 
 ---
 
-## 1. Servicios de Base de Datos y Autenticación (Docker / PostgreSQL / OpenLDAP)
+## Inicio rápido
 
-### Opción Recomendada: Levantar con Docker Compose
+Desde la raíz del proyecto, en este orden (cada paso se explica en su sección):
+
+```bash
+docker compose up -d                          # 1. PostgreSQL + OpenLDAP, con el seed cargado
+./scripts/generar-claves-jwt.sh               # 2. Clave para firmar los JWT (solo la primera vez)
+cd api && ./mvnw spring-boot:run              # 3. Backend en http://localhost:8080
+cd frontend && npm install && npm run dev     # 4. Frontend en http://localhost:3000 (en otra terminal)
+```
+
+Para entrar al sistema en `http://localhost:3000`:
+
+* **Consultor:** usuario `ADMIN`, contraseña `admin123`.
+* **Candidato:** tipo `DNI`, número `30100101`, clave `CU01ACT1` (cuestionario activo del seed de CU 01).
+
+---
+
+## 1. Servicios de Base de Datos y Autenticación (Docker / PostgreSQL / OpenLDAP)
 
 El repositorio provee una configuración completa en `docker-compose.yml` que levanta los dos servicios requeridos por el backend:
 
@@ -59,7 +76,7 @@ Para iniciar ambos servicios en segundo plano, ejecute desde la raíz del proyec
 docker compose up -d
 ```
 
-#### Comandos útiles de Docker Compose
+### Comandos útiles de Docker Compose
 
 * **Ver el estado de los contenedores:**
   ```bash
@@ -84,31 +101,7 @@ docker compose up -d
   docker exec -i gestor-recursos-humanos-postgres-1 psql -U postgres -d deso_db -v ON_ERROR_STOP=1 < db/02-data.sql
   ```
 
-#### Datos de prueba por caso de uso
-
-El seed `db/02-data.sql` arma **un juego de datos propio para cada caso de uso** (códigos `C<nn>-…`, nombres que empiezan con `CU<nn> `, claves de cuestionario `CU<nn>…`), así que las pruebas de un CU no afectan a las de otro. Los consultores son comunes a todos: `ADMIN` / `admin123` (activo) y `CONSULTOR2` / `pass456` (inactivo en la base).
-
-En [`casos-uso-test/`](casos-uso-test/README.md) hay un plan de prueba manual por cada caso de uso implementado, con el flujo principal, las ramas alternativas, los datos del seed que hay que usar en cada paso y las diferencias conocidas con el enunciado.
-
-### Opción Alternativa: Instalación Manual de PostgreSQL (Sin Docker)
-
-Si prefiere utilizar una instancia local de PostgreSQL sin Docker:
-
-1. Asegúrese de que el servicio de PostgreSQL esté activo y en ejecución.
-2. Ingrese a la consola de PostgreSQL (`psql`) o a un cliente gráfico (pgAdmin / DBeaver) y cree la base de datos `deso_db`:
-
-   ```sql
-   CREATE DATABASE deso_db;
-   ```
-
-3. Ejecute el script de estructura de tablas (`01-schema.sql`) y el script de datos iniciales / *seed* (`02-data.sql`) ubicados en la carpeta `/db`:
-
-   ```bash
-   psql -U postgres -h localhost -d deso_db -f db/01-schema.sql
-   psql -U postgres -h localhost -d deso_db -f db/02-data.sql
-   ```
-
-> **Nota:** Para el Caso de Uso de autenticación (CU-01), el backend requiere conectarse a un servidor LDAP en el puerto 389. Por esta razón se recomienda enfáticamente utilizar la opción de Docker Compose.
+El contenido del seed se describe en la [sección 6](#6-datos-de-prueba-por-caso-de-uso).
 
 ---
 
@@ -141,11 +134,12 @@ El archivo [`api/src/main/resources/application.properties`](api/src/main/resour
 | `DB_USERNAME` | Usuario del motor PostgreSQL | `postgres` |
 | `DB_PASSWORD` | Contraseña del usuario PostgreSQL | `postgres` |
 
-> **Nota:** Si su instalación local de PostgreSQL utiliza el usuario `postgres` con contraseña `postgres` en el puerto `5432`, **no necesita configurar ninguna variable de entorno**; la aplicación funcionará automáticamente con los valores por defecto.  
-> Si utiliza credenciales personalizadas en su máquina, defina las variables de entorno antes de iniciar el servidor (sin modificar `application.properties`):
+> **Nota:** El contenedor de PostgreSQL de `docker-compose.yml` se crea con las mismas variables `DB_USERNAME` y `DB_PASSWORD` (por defecto `postgres` / `postgres`) y publica el puerto `5432`, así que con los valores por defecto **no hace falta configurar ninguna variable de entorno**.  
+> Si quiere otras credenciales, defínalas antes de crear el contenedor y en la terminal donde inicie el backend (sin modificar `application.properties`). Si el contenedor ya existía, recréelo con `docker compose down -v` para que tome el usuario nuevo:
 > ```bash
 > export DB_USERNAME=mi_usuario
 > export DB_PASSWORD=mi_contraseña
+> docker compose up -d
 > ```
 
 ### Levantar el servidor Backend
@@ -160,29 +154,18 @@ cd api
 
 * El servidor quedará escuchando en: **`http://localhost:8080`**
 
-### Ejecutar las Pruebas Unitarias (JUnit 5 + Mockito)
+### Ejecutar los tests (JUnit 5 + Mockito)
 
-Para correr la suite de tests unitarios de la capa de servicio:
+Para correr la suite completa:
 
 ```bash
 cd api
-./mvnw test
+./mvnw clean test
 ```
 
-Al terminar, JaCoCo deja el reporte de cobertura en `api/target/site/jacoco/index.html` (ver [sección 5](#5-cobertura-de-tests-unitarios-en-la-capa-de-servicio-requisito-10)).
+La suite incluye los tests unitarios de servicio, los de controladores y algunos tests de integración (`ApiApplicationTests` y los `*IntegrationTests`) que se conectan a PostgreSQL, así que **los contenedores tienen que estar levantados** (`docker compose up -d`).
 
-### Patrones de diseño (Requisito 7)
-
-Además del patrón DAO (`dao/` con interfaces e implementaciones en `dao/impl/`), el backend aplica estos patrones. El diagrama de clases está en `diagramas/02 - Diagramas de Clases/vista_7_patrones_diseno.puml` (y `.png`).
-
-| Patrón | Tipo | Dónde | Qué resuelve |
-| :--- | :--- | :--- | :--- |
-| **State** | Comportamiento | `model/enums/EstadoCuestionario` (estados) y `model/entity/Cuestionario` (contexto) | Cada estado del cuestionario decide si está abierto, a qué estados puede pasar y a cuál pasa cuando vence su plazo (CU 26, flujos 1.A y 1.B). `Cuestionario.cambiarEstado` rechaza transiciones inválidas y la regla de los plazos vive en un único lugar. |
-| **Strategy** | Comportamiento | `service/puntaje/EstrategiaPuntaje` y `PuntajePromedio` | `GestorCuestionario` delega el cálculo de puntajes del cuestionario completado (CU 26, observación 3) en la estrategia inyectada, sin conocer la fórmula. |
-| **Builder** | Creacional | `service/cuestionario/CuestionarioBuilder` | Arma paso a paso los bloques del cuestionario al aceptar las instrucciones: modelo congelado, preguntas por factor, preguntas por bloque y generador aleatorio. |
-| **Adapter** | Estructural | `service/planilla/ExportadorPlanilla` (interfaz objetivo) y `PlanillaXlsAdapter` | `GestorEvaluacion` arma una `Planilla` sin formato con las claves de ingreso (CU 25) y el adaptador la traduce a Apache POI para generar el `.xls`. |
-
-`dao/DirectorioConsultores` + `dao/impl/DirectorioConsultoresLdap` sigue la misma idea de Adapter: el login (CU 01) valida contraseñas con una interfaz propia y la implementación la adapta a Spring LDAP.
+Al terminar, JaCoCo deja el reporte de cobertura en `api/target/site/jacoco/index.html`. Para medir solo los tests unitarios de la capa de servicio (sin base de datos), usar el comando de la [sección 5.2](#52-cobertura-de-tests-unitarios-en-la-capa-de-servicio-requisito-10).
 
 ---
 
@@ -220,131 +203,11 @@ Además del patrón DAO (`dao/` con interfaces e implementaciones en `dao/impl/`
 
 * La aplicación web estará disponible en el navegador en: **`http://localhost:3000`**
 
-### Layout y navegación base (PBI-03)
-
-El inicio presenta los accesos al proceso de evaluación y los catálogos. La barra
-lateral permite navegar a candidatos, puestos, competencias, factores, preguntas,
-opciones de respuesta, evaluaciones, cuestionarios y orden de mérito. En pantallas
-pequeñas se despliega con el botón de navegación; en escritorio, el botón **<** de la
-barra la contrae para mostrar solo los iconos. Cada sección tiene una ruta
-propia y una página base; las operaciones de negocio corresponden a los siguientes
-PBIs y todavía no están implementadas. La navegación no aplica permisos por rol;
-el acceso requiere iniciar sesión (ver **Inicio de sesión (CU-01)**).
-
-- `src/components/layout/`: estructura compartida y páginas base de sección.
-- `src/components/layout/app-shell.module.css`: posición de la navegación y
-  distribución de las áreas en escritorio y móvil; no redefine controles.
-- `src/components/ui/`: encabezados, enlaces de sección, iconos y mensajes de feedback.
-- `src/config/sections.ts`: nombres, rutas, descripciones y relaciones entre secciones.
-- `src/app/(sistema)/`: rutas del sistema. El grupo `(sistema)` no forma parte de la
-  URL; su `layout.tsx` monta `AppShell` (navegación, encabezado y pie).
-- `src/app/(sistema)/loading.tsx` y `error.tsx`, y `src/app/not-found.tsx`: estados
-  comunes de navegación. `not-found` queda en la raíz para atrapar cualquier URL y
-  también usa `AppShell`.
-- `src/service/api.ts`: cliente HTTP con `fetch`, URL configurable mediante
-  `NEXT_PUBLIC_API_URL` y valor por defecto `http://localhost:8080/api`.
-
-Ejemplo para un futuro servicio de competencias:
-
-```ts
-import { apiRequest } from "@/service/api";
-
-type Competencia = { id: number; nombre: string };
-const competencias = await apiRequest<Competencia[]>("/competencias");
-// POST: apiRequest<Competencia>("/competencias", { method: "POST", json: datos });
-// Para archivos: { method: "POST", body: formData }, sin Content-Type manual.
-// ApiError expone message, status y details; status 0 indica fallo de conexión.
-// Las respuestas vacías (por ejemplo, HTTP 204) devuelven undefined.
-```
-
-Desde `frontend/`, ejecutá `npm test` para verificar JSON, errores HTTP, respuestas
-vacías, carga de archivos y cancelación sin necesitar el backend; `npm run lint`
-y `npm run build` validan el frontend. Para probar la API real, Spring Boot debe
-estar iniciado; la API ya permite CORS desde `http://localhost:3000`
-(`api/src/main/java/com/deso/api/config/WebConfig.java`).
-
-### Inicio de sesión (CU-01)
-
-`/login` es la pantalla inicial. `src/proxy.ts` (el Middleware de Next.js 16) corre
-en el servidor antes de cada página: sin sesión redirige cualquier ruta a `/login`,
-y con sesión redirige `/login` al inicio. La sesión se guarda en la cookie
-`gestor-rrhh-sesion` para que el proxy pueda leerla; es un control optimista, la
-validación real de credenciales la hace el backend.
-
-- `src/components/auth/login-screen.tsx`: pantalla en dos columnas. A la izquierda,
-  el formulario y el enlace **Entrar como invitado**; a la derecha (solo en pantallas
-  anchas), un panel con el color de acento y una vista previa del sistema.
-- `src/components/auth/login-form.tsx`: pestañas **Consultor** (usuario y contraseña)
-  y **Candidato** (tipo y número de documento, y clave del cuestionario). Ambos grupos
-  de campos ocupan la misma celda para que la altura no cambie entre pestañas.
-- `src/components/auth/login-validation.ts`: validación antes de llamar a la API, con
-  los límites del CU 01 y del esquema: usuario de hasta 15 caracteres, siempre en mayúsculas,
-  y contraseña de hasta 20; DNI, LE y LC de 7 u 8 números
-  (se aceptan puntos y espacios); pasaporte alfanumérico de hasta 20; clave de exactamente
-  8 letras o números. Probada en `frontend/tests/login-validation.test.mjs` (`npm test`).
-- `src/components/auth/session-provider.tsx`: estado de la sesión (`useSession`).
-  Entrar como invitado equivale, por ahora, a estar autenticado.
-- `src/components/auth/fade-up.ts`: variantes de `motion` para la entrada escalonada
-  (fade hacia arriba) de cada bloque. Con "reducir movimiento" activado en el sistema
-  operativo, la pantalla aparece sin animación.
-- `public/login/vista-previa-claro.webp` y `vista-previa-oscuro.webp`: capturas del
-  inicio usadas en la vista previa; se muestra la del tema activo. Si cambia el
-  diseño del inicio, conviene volver a capturarlas.
-
-### Componentes de interfaz (ReactUILib)
-
-El frontend instala `react-ui-lib` desde `frontend/react-ui-lib-0.1.4.tgz`;
-`npm install` dentro de `frontend/` también instala sus dependencias. El archivo
-`.tgz` debe acompañar al proyecto para que la instalación funcione en otras máquinas.
-
-`src/app/layout.tsx` importa el CSS compilado de la biblioteca antes de los estilos
-de la aplicación. `src/app/providers.tsx` es un componente de cliente que configura
-`UIProvider` con el tema y movimiento del sistema, y `ToastProvider` para las
-notificaciones. Un botón temporal de sol/luna junto al avatar permite alternar
-entre **Claro** y **Oscuro** para previsualizar los temas. Inicialmente se respeta
-la preferencia del sistema si no hay una elección guardada. La preferencia se guarda en
-`localStorage` con la clave `capital-humano-theme` y se sincroniza entre pestañas.
-Si el almacenamiento está bloqueado, el cambio funciona durante la sesión de la
-pestaña. El botón también está disponible en el encabezado móvil. Los componentes y
-sus portales comparten el tema mediante `src/components/theme/theme-provider.tsx`.
-El layout raíz permanece como componente de servidor y solo monta los providers;
-`AppShell` lo monta `src/app/(sistema)/layout.tsx`, así `/login` queda sin navegación.
-
-Los controles conservan la apariencia predeterminada de ReactUILib: `Sidebar`
-para navegación, `Button` para el cambio de tema, `Surface` para tarjetas y paneles,
-`Stack` para agrupación y espaciado. La marca junto al título usa el SVG
-`frontend/public/brand/gestor-rrhh.svg`, diseñado en
-[Figma](https://www.figma.com/design/yuMkPEz9GT1FyiyOu2vrka?node-id=2-5)
-como símbolo de personas y crecimiento, con fondo transparente.
-Los iconos SVG de entrada y salida del menú de cuenta también están diseñados en
-[Figma](https://www.figma.com/design/yuMkPEz9GT1FyiyOu2vrka?node-id=7-26) y se
-renderizan con `currentColor` en `src/components/ui/icon.tsx`. La opción
-**Cerrar sesión** usa la variante `destructive` de la biblioteca, con texto e
-icono blancos y pide confirmación en una ventana modal antes de cerrar la sesión.
-Los mensajes en línea se componen con `Surface` y `Stack`, ya que la
-biblioteca no ofrece un componente de alerta en línea. Los enlaces usan Next.js
-`Link`; las grillas y la tipografía usan utilidades de Tailwind y los tokens
-`--ui-*` de la biblioteca. `globals.css` sólo importa Tailwind, aplica la fuente
-y sincroniza el esquema de color del navegador. Evitá redefinir bordes, sombras,
-radios, colores o animaciones internos de los componentes de la biblioteca.
-
-La página **`http://localhost:3000/ui`** permite probar botones, validación de un
-campo, notificaciones y una ventana modal, sin necesitar el backend ni guardar
-datos. Los componentes que usen estado, eventos o `useToast()` deben llevar
-`"use client"` al principio de su archivo. Importá los controles desde
-`react-ui-lib`, por ejemplo: `import { Button, TextField } from "react-ui-lib"`.
-
-Para actualizar la biblioteca, copiá el nuevo `.tgz` a `frontend/`, ejecutá
-`npm install ./react-ui-lib-<version>.tgz` desde esa carpeta y verificá
-`npm run lint` y `npm run build`. Versioná el paquete, `package.json` y
-`package-lock.json` juntos. Los estilos de la biblioteca cargan la fuente
-Sansation desde Google Fonts; si no está disponible, se usa una fuente del sistema.
-
 ---
 
 ## 4. Casos de Uso y Endpoints de la API REST
 
-A continuación se listan los Casos de Uso implementados y sus respectivos endpoints de ejemplo en el backend (`http://localhost:8080`):
+A continuación se listan los Casos de Uso implementados y sus respectivos endpoints en el backend (`http://localhost:8080`):
 
 | Caso de Uso | Método HTTP | Endpoint | Descripción |
 | :--- | :---: | :--- | :--- |
@@ -406,24 +269,43 @@ El contrato de los endpoints de candidatos y ejemplos con `curl` están en
 
 ---
 
-## 5. Cobertura de tests unitarios en la capa de servicio (Requisito 10)
+## 5. Requisitos propuestos
+
+Cómo cumple el sistema los requisitos técnicos del enunciado sobre patrones de diseño y cobertura de tests.
+
+### 5.1. Patrones de diseño (Requisito 7)
+
+Además del patrón DAO (`dao/` con interfaces e implementaciones en `dao/impl/`), el backend aplica estos patrones. El diagrama de clases está en `diagramas/02 - Diagramas de Clases/vista_7_patrones_diseno.puml` (y `.png`).
+
+| Patrón | Tipo | Dónde | Qué resuelve |
+| :--- | :--- | :--- | :--- |
+| **State** | Comportamiento | `model/enums/EstadoCuestionario` (estados) y `model/entity/Cuestionario` (contexto) | Cada estado del cuestionario decide si está abierto, a qué estados puede pasar y a cuál pasa cuando vence su plazo (CU 26, flujos 1.A y 1.B). `Cuestionario.cambiarEstado` rechaza transiciones inválidas y la regla de los plazos vive en un único lugar. |
+| **Strategy** | Comportamiento | `service/puntaje/EstrategiaPuntaje` y `PuntajePromedio` | `GestorCuestionario` delega el cálculo de puntajes del cuestionario completado (CU 26, observación 3) en la estrategia inyectada, sin conocer la fórmula. |
+| **Builder** | Creacional | `service/cuestionario/CuestionarioBuilder` | Arma paso a paso los bloques del cuestionario al aceptar las instrucciones: modelo congelado, preguntas por factor, preguntas por bloque y generador aleatorio. |
+| **Adapter** | Estructural | `service/planilla/ExportadorPlanilla` (interfaz objetivo) y `PlanillaXlsAdapter` | `GestorEvaluacion` arma una `Planilla` sin formato con las claves de ingreso (CU 25) y el adaptador la traduce a Apache POI para generar el `.xls`. |
+
+`dao/DirectorioConsultores` + `dao/impl/DirectorioConsultoresLdap` sigue la misma idea de Adapter: el login (CU 01) valida contraseñas con una interfaz propia y la implementación la adapta a Spring LDAP.
+
+### 5.2. Cobertura de tests unitarios en la capa de servicio (Requisito 10)
 
 > *"El código deberá tener como mínimo un 80% de cobertura en 3 archivos diferentes con tests unitarios en la capa de servicio."*
 
 La cobertura se mide con **JaCoCo** (`jacoco-maven-plugin` 0.8.14, configurado en `api/pom.xml`). El plugin instrumenta la JVM mientras corren los tests y, al terminar la fase `test`, genera el reporte en `api/target/site/jacoco/index.html`.
 
-### Cómo reproducir la medición
+#### Cómo reproducir la medición
 
 Para medir **solo los tests unitarios de la capa de servicio** (se excluyen los `*IntegrationTests`, que levantan base de datos):
 
 ```bash
 cd api
-./mvnw test -Dtest='com/deso/api/service/**/*Tests,!*IntegrationTests' -Dsurefire.failIfNoSpecifiedTests=false
+./mvnw clean test -Dtest='com/deso/api/service/**/*Tests,!*IntegrationTests' -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-Luego abrir `api/target/site/jacoco/com.deso.api.service/index.html` en el navegador. Para la suite completa alcanza con `./mvnw test`; el reporte se genera igual.
+El `clean` importa: JaCoCo acumula los datos de las corridas anteriores en `target/jacoco.exec`, y sin borrarlos los porcentajes salen más altos que los de esta corrida.
 
-### Archivos que cumplen el requisito
+Luego abrir `api/target/site/jacoco/com.deso.api.service/index.html` en el navegador. Para la suite completa alcanza con `./mvnw clean test` (necesita los contenedores levantados); el reporte se genera igual.
+
+#### Archivos que cumplen el requisito
 
 Los tres archivos elegidos como evidencia se prueban con **JUnit 5 + Mockito** (`@ExtendWith(MockitoExtension.class)`, con los DAO reemplazados por `@Mock`), de modo que la cobertura proviene exclusivamente de tests unitarios:
 
@@ -435,7 +317,7 @@ Los tres archivos elegidos como evidencia se prueban con **JUnit 5 + Mockito** (
 
 Los tres superan el 80 % tanto en líneas como en ramas.
 
-### Resto de la capa de servicio
+#### Resto de la capa de servicio
 
 El requisito pide tres archivos, pero la mayoría de los servicios también lo superan:
 
@@ -454,8 +336,31 @@ El requisito pide tres archivos, pero la mayoría de los servicios también lo s
 
 **Total del paquete `com.deso.api.service`:** 94 % de líneas (1112 / 1182), 93 % de instrucciones y 81 % de ramas.
 
-### Evidencia
+#### Evidencia
 
 Corrida del 12/12/2026 sobre la rama `develop`, ejecutando solo los tests unitarios de servicio: **198 tests en 14 clases, 0 fallos, 0 errores**.
 
 ![Reporte de JaCoCo del paquete com.deso.api.service](api/docs/cobertura/jacoco-servicios.png)
+
+---
+
+## 6. Datos de prueba por caso de uso
+
+El seed `db/02-data.sql` arma **un juego de datos propio para cada caso de uso** (códigos `C<nn>-…`, nombres que empiezan con `CU<nn> `, claves de cuestionario `CU<nn>…`), así que las pruebas de un CU no afectan a las de otro. Los consultores son comunes a todos: `ADMIN` / `admin123` (activo) y `CONSULTOR2` / `pass456` (inactivo en la base).
+
+En [`casos-uso-test/`](casos-uso-test/README.md) hay un plan de prueba manual por cada caso de uso implementado, con el flujo principal, las ramas alternativas, los datos del seed que hay que usar en cada paso y las diferencias conocidas con el enunciado.
+
+---
+
+## 7. Diagramas
+
+Los diagramas están en [`diagramas/`](diagramas/). Los `.puml` (PlantUML), `.mmd` (Mermaid) y `.drawio` son la fuente y los `.png` / `.svg` su versión renderizada.
+
+| Carpeta | Contenido |
+| :--- | :--- |
+| `01 - Diseño de Interfaces` | Diseño de las pantallas (`TP1-Disenio-CORRECCION.pdf`). |
+| `02 - Diagramas de Clases` | Diagrama general (`diagrama_clases_entrega3_simple`), DAO y DTO (`diagrama_clases_dao_dto`) y vistas por capa: catálogos (`vista_1`), evaluación y cuestionario (`vista_2`), gestores y DTO (`vista_3` y `vista_4`), DAO (`vista_5` y `vista_6`) y patrones de diseño (`vista_7`). |
+| `04 - Diagrama Entidad Relación` | Modelo de la base de datos (`der_corregido`). |
+| `05 - Diagrama de Despliegue` | Contenedores y servicios del sistema (`diagrama_despliegue`, con su `README_despliegue.md`). |
+| `06 - Diagramas de Secuencia` | Autenticación de usuarios, CU 01 (`cu01-autenticacion.html`). |
+| `07 - Diseño API` | Mapa de los endpoints REST (`api_endpoints.canvas`, de Obsidian). |
