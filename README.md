@@ -422,3 +422,14 @@ El requisito pide tres archivos, pero la mayoría de los servicios también lo s
 Corrida del 12/12/2026 sobre la rama `develop` (con los tests de #35), ejecutando solo los tests unitarios de servicio: **214 tests en 14 clases, 0 fallos, 0 errores**.
 
 ![Reporte de JaCoCo del paquete com.deso.api.service](api/docs/cobertura/jacoco-servicios.png)
+
+---
+
+## 6. Documentación OpenAPI (Swagger), Javadoc y Diseño SOLID (PBI-18)
+
+* **Swagger UI / OpenAPI 3:** Configurado con `springdoc-openapi-starter-webmvc-ui` en `api/pom.xml` y [`OpenApiConfig`](api/src/main/java/com/deso/api/config/OpenApiConfig.java). Con el backend en ejecución:
+  * Interfaz interactiva: **`http://localhost:8080/swagger-ui/index.html`**
+  * Especificación JSON: **`http://localhost:8080/v3/api-docs`**
+* **Principios SOLID (Inversión de Dependencias):** Todos los controladores dependen por constructor de interfaces de servicio (`Servicio*` en `com.deso.api.service`), y los servicios dependen por constructor de interfaces DAO (`*DAO` en `com.deso.api.dao`).
+* **Java Moderno y Genéricos:** [`GenericDAO<T, ID>`](api/src/main/java/com/deso/api/dao/GenericDAO.java) y [`AbstractJpaDAO<T, ID>`](api/src/main/java/com/deso/api/dao/impl/AbstractJpaDAO.java) centralizan el acceso genérico sobre JPA con `Optional<T>`, interfaces funcionales (`Function`, `Predicate`, `Supplier`) y `java.time` (`LocalDateTime`, `Duration`, `Instant`).
+* **Javadoc:** Las capas `service` y `dao` (interfaces e implementaciones) están documentadas con comentarios `/** ... */`.

@@ -44,6 +44,12 @@
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
 		<dependency>
+			<!-- Swagger / OpenAPI 3 UI (alineado con Spring Boot 4.1.x) -->
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.1.1</version>
+		</dependency>
+		<dependency>
 			<!-- CU 01: validación de contraseñas de consultores contra LDAP -->
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-ldap</artifactId>

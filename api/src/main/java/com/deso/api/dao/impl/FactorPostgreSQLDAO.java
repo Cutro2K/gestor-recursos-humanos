@@ -8,26 +8,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link FactorDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class FactorPostgreSQLDAO implements FactorDAO {
+public class FactorPostgreSQLDAO extends AbstractJpaDAO<Factor, Long> implements FactorDAO {
 
-    private final EntityManager entityManager;
-
-    public FactorPostgreSQLDAO(
-            EntityManager entityManager
-        ) {
-        this.entityManager = entityManager;
-    }
-
-    @Override
-    public Optional<Factor> buscarPorId(Long id) {
-        // IMPORTANTE: Este método busca por clave primaria sin filtrar por baja lógica.
-        // Quien lo invoque debe verificar el atributo factor.getEliminado() según corresponda.
-        if (id == null) return Optional.empty();
-        return Optional.ofNullable(entityManager.find(Factor.class, id));
+    /**
+     * Construye el DAO de factores con el {@link EntityManager} inyectado por constructor.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
+    public FactorPostgreSQLDAO(EntityManager entityManager) {
+        super(entityManager, Factor.class, Factor::getId);
     }
 
     @Override
@@ -83,19 +78,6 @@ public class FactorPostgreSQLDAO implements FactorDAO {
                 """, Factor.class)
                 .setParameter("competenciaId", competenciaId)
                 .getResultList();
-    }
-
-    @Override
-    @Transactional
-    public Factor guardar(
-            Factor factor
-        ) {
-        if (factor.getId() == null) {
-            entityManager.persist(factor);
-            return factor;
-        } else {
-            return entityManager.merge(factor);
-        }
     }
 
     @Override

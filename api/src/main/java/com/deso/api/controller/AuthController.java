@@ -1,12 +1,19 @@
 package com.deso.api.controller;
 
+import com.deso.api.config.OpenApiConfig;
 import com.deso.api.dto.LoginCandidatoDTO;
 import com.deso.api.dto.LoginConsultorDTO;
 import com.deso.api.dto.SesionDTO;
 import com.deso.api.dto.SesionEmitida;
 import com.deso.api.security.ClaveFirma;
 import com.deso.api.security.PropiedadesAuth;
-import com.deso.api.service.GestorAutenticacion;
+import com.deso.api.service.ServicioAutenticacion;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -29,6 +36,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "Autenticación", description = "Inicio de sesión, refresco de tokens, cierre de sesión y JWKS (CU 01).")
 public class AuthController {
 
     public static final String COOKIE_ACCESS = "access_token";
@@ -36,12 +44,12 @@ public class AuthController {
     /** El refresh token solo se manda a /api/auth (refresco y logout), no en cada request. */
     private static final String PATH_REFRESH = "/api/auth";
 
-    private final GestorAutenticacion gestorAutenticacion;
+    private final ServicioAutenticacion servicioAutenticacion;
     private final ClaveFirma claveFirma;
     private final boolean cookiesSeguras;
 
-    public AuthController(GestorAutenticacion gestorAutenticacion, ClaveFirma claveFirma, PropiedadesAuth propiedades) {
-        this.gestorAutenticacion = gestorAutenticacion;
+    public AuthController(ServicioAutenticacion servicioAutenticacion, ClaveFirma claveFirma, PropiedadesAuth propiedades) {
+        this.servicioAutenticacion = servicioAutenticacion;
         this.claveFirma = claveFirma;
         this.cookiesSeguras = propiedades.cookies().secure();
     }
@@ -50,18 +58,30 @@ public class AuthController {
      * POST /api/auth/consultor
      * Inicia sesión para un Consultor con usuario y contraseña.
      */
+    @Operation(summary = "Autenticar consultor", description = "Valida las credenciales del consultor contra LDAP y emite cookies HttpOnly de sesión.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Autenticación exitosa"),
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos"),
+            @ApiResponse(responseCode = "401", description = "Credenciales inválidas o consultor inactivo")
+    })
     @PostMapping("/consultor")
     public ResponseEntity<SesionDTO> loginConsultor(@Valid @RequestBody LoginConsultorDTO loginConsultorDTO) {
-        return conCookies(gestorAutenticacion.autenticarConsultor(loginConsultorDTO));
+        return conCookies(servicioAutenticacion.autenticarConsultor(loginConsultorDTO));
     }
 
     /**
      * POST /api/auth/candidato
      * Inicia sesión para un Candidato con tipo/nro de documento y clave de cuestionario.
      */
+    @Operation(summary = "Autenticar candidato", description = "Valida documento y clave de acceso del candidato al cuestionario y emite cookies HttpOnly de sesión.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Autenticación exitosa"),
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos"),
+            @ApiResponse(responseCode = "401", description = "Datos inválidos o accesos superados")
+    })
     @PostMapping("/candidato")
     public ResponseEntity<SesionDTO> loginCandidato(@Valid @RequestBody LoginCandidatoDTO loginCandidatoDTO) {
-        return conCookies(gestorAutenticacion.autenticarCandidato(loginCandidatoDTO));
+        return conCookies(servicioAutenticacion.autenticarCandidato(loginCandidatoDTO));
     }
 
     /**
@@ -69,18 +89,28 @@ public class AuthController {
      * Canjea la cookie de refresco por tokens nuevos. Si no es válida responde 401 y el
      * front manda al usuario a /login.
      */
+    @Operation(summary = "Refrescar sesión", description = "Rota el refresh token enviado por cookie HttpOnly y devuelve un nuevo access token.")
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_REFRESH)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sesión renovada correctamente"),
+            @ApiResponse(responseCode = "401", description = "Token de refresco ausente, inválido o vencido")
+    })
     @PostMapping("/refresco")
-    public ResponseEntity<SesionDTO> refrescar(@CookieValue(name = COOKIE_REFRESH, required = false) String refreshToken) {
-        return conCookies(gestorAutenticacion.refrescar(refreshToken));
+    public ResponseEntity<SesionDTO> refrescar(
+            @Parameter(hidden = true) @CookieValue(name = COOKIE_REFRESH, required = false) String refreshToken) {
+        return conCookies(servicioAutenticacion.refrescar(refreshToken));
     }
 
     /**
      * POST /api/auth/logout
      * Cierra la sesión en el servidor y borra las cookies. Responde 204 aunque no hubiera sesión.
      */
+    @Operation(summary = "Cerrar sesión", description = "Invalida la sesión en el servidor y limpia las cookies de acceso y refresco.")
+    @ApiResponse(responseCode = "204", description = "Sesión cerrada")
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@CookieValue(name = COOKIE_REFRESH, required = false) String refreshToken) {
-        gestorAutenticacion.cerrarSesion(refreshToken);
+    public ResponseEntity<Void> logout(
+            @Parameter(hidden = true) @CookieValue(name = COOKIE_REFRESH, required = false) String refreshToken) {
+        servicioAutenticacion.cerrarSesion(refreshToken);
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookie(COOKIE_ACCESS, "", "/", Duration.ZERO).toString())
                 .header(HttpHeaders.SET_COOKIE, cookie(COOKIE_REFRESH, "", PATH_REFRESH, Duration.ZERO).toString())
@@ -91,6 +121,8 @@ public class AuthController {
      * GET /api/auth/jwks.json
      * Clave pública con la que el front (proxy.ts) verifica la firma de los access tokens.
      */
+    @Operation(summary = "Obtener JWKS público", description = "Expone la clave pública RSA en formato JWK Set para verificar la firma de los JWT.")
+    @ApiResponse(responseCode = "200", description = "JWKS público")
     @GetMapping("/jwks.json")
     public ResponseEntity<Map<String, Object>> jwks() {
         return ResponseEntity.ok()

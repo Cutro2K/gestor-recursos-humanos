@@ -14,15 +14,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link CandidatoDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class CandidatoPostgreDAO implements CandidatoDAO {
+public class CandidatoPostgreDAO extends AbstractJpaDAO<Candidato, Long> implements CandidatoDAO {
 
-	private final EntityManager entityManager;
-
-	/** Spring crea una instancia por contexto e inyecta un EntityManager asociado a cada transacción. */
+	/**
+	 * Spring crea una instancia por contexto e inyecta un EntityManager asociado a cada transacción.
+	 *
+	 * @param entityManager gestor de entidades JPA.
+	 */
 	public CandidatoPostgreDAO(EntityManager entityManager) {
-		this.entityManager = entityManager;
+		super(entityManager, Candidato.class, Candidato::getId, true);
 	}
 
 	@Override
@@ -76,22 +81,19 @@ public class CandidatoPostgreDAO implements CandidatoDAO {
 
 	@Override
 	public Optional<Candidato> buscarPorNumeroCandidato(Long numero) {
-		return entityManager.createQuery("select c from Candidato c where c.nroCandidato = :numero", Candidato.class)
-				.setParameter("numero", numero)
-				.getResultList().stream().findFirst();
+		return buscarUnico(entityManager.createQuery(
+				"select c from Candidato c where c.nroCandidato = :numero", Candidato.class)
+				.setParameter("numero", numero));
 	}
 
 	@Override
 	public Optional<Candidato> buscarPorDocumento(TipoDocumento tipoDocumento, String nroDocumento) {
-		return entityManager.createQuery("""
+		return buscarUnico(entityManager.createQuery("""
 				select c from Candidato c
 				where c.tipoDocumento = :tipoDocumento and c.nroDocumento = :nroDocumento
 				""", Candidato.class)
 				.setParameter("tipoDocumento", tipoDocumento)
-				.setParameter("nroDocumento", nroDocumento)
-				.getResultList()
-				.stream()
-				.findFirst();
+				.setParameter("nroDocumento", nroDocumento));
 	}
 
 	@Override

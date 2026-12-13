@@ -32,7 +32,7 @@ import java.util.Objects;
  */
 @Service
 @Transactional(readOnly = true)
-public class GestorAutenticacion {
+public class GestorAutenticacion implements ServicioAutenticacion {
 
     /** Mismo mensaje para todos los rechazos: no revela si el usuario existe o está inactivo. */
     private static final String CREDENCIALES_INVALIDAS = "El usuario o la contraseña no son válidos";
@@ -47,9 +47,6 @@ public class GestorAutenticacion {
 
     /** Mismo mensaje para cualquier refresco rechazado: no revela por qué. */
     private static final String SESION_INVALIDA = "La sesión no es válida o venció";
-
-    public static final String ROL_CONSULTOR = "CONSULTOR";
-    public static final String ROL_CANDIDATO = "CANDIDATO";
 
     private final ConsultorDAO consultorDAO;
     private final CuestionarioDAO cuestionarioDAO;
@@ -78,6 +75,7 @@ public class GestorAutenticacion {
      * contraseña contra el directorio LDAP, para no consultarlo por usuarios ya rechazados.
      * Si todo es válido abre una sesión de 8 h (configurable).
      */
+    @Override
     @Transactional
     public SesionEmitida autenticarConsultor(LoginConsultorDTO consultorDTO) {
         if (consultorDTO == null || consultorDTO.getUsuario() == null || consultorDTO.getContrasena() == null) {
@@ -109,6 +107,7 @@ public class GestorAutenticacion {
      * hace que ese cambio se guarde aunque el login termine rechazado con una excepción.
      * Abre una sesión de 2 h (configurable) y cierra la que el cuestionario tuviera abierta.
      */
+    @Override
     @Transactional(noRollbackFor = CredencialesInvalidasException.class)
     public SesionEmitida autenticarCandidato(LoginCandidatoDTO loginCandidatoDTO) {
         if (loginCandidatoDTO == null || loginCandidatoDTO.getTipoDocumento() == null
@@ -150,6 +149,7 @@ public class GestorAutenticacion {
      * pestaña o por alguien que lo robó, y no hay forma de saber cuál de los dos es.
      * noRollbackFor hace que el borrado se guarde aunque se rechace con una excepción.
      */
+    @Override
     @Transactional(noRollbackFor = CredencialesInvalidasException.class)
     public SesionEmitida refrescar(String refreshToken) {
         EmisorTokens.DatosRefresh datos = emisorTokens.leerRefresh(refreshToken, false)
@@ -177,6 +177,7 @@ public class GestorAutenticacion {
      * Cierra la sesión del refresh token, si es auténtico. Acepta tokens vencidos para poder
      * borrar también la fila de una sesión expirada. Un token inválido no hace nada.
      */
+    @Override
     @Transactional
     public void cerrarSesion(String refreshToken) {
         emisorTokens.leerRefresh(refreshToken, true)

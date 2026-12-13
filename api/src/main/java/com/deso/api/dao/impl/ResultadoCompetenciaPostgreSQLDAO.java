@@ -3,18 +3,28 @@ package com.deso.api.dao.impl;
 import com.deso.api.dao.ResultadoCompetenciaDAO;
 import com.deso.api.model.entity.ResultadoCompetencia;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link ResultadoCompetenciaDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
 public class ResultadoCompetenciaPostgreSQLDAO implements ResultadoCompetenciaDAO {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final EntityManager entityManager;
+
+    /**
+     * Construye el DAO de resultados por competencia con el {@link EntityManager} inyectado.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
+    public ResultadoCompetenciaPostgreSQLDAO(EntityManager entityManager) {
+        this.entityManager = entityManager;
+    }
 
     @Override
     public List<ResultadoCompetencia> buscarPorEvaluacion(Long evaluacionId) {

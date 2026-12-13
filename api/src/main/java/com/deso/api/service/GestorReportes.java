@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -39,7 +40,12 @@ import java.util.stream.Collectors;
  * exigidas por el puesto y quienes no, ordenándolos por puntaje ponderado descendente.
  */
 @Service
-public class GestorReportes {
+public class GestorReportes implements ServicioReportes {
+
+    private static final Predicate<Cuestionario> CUESTIONARIO_COMPLETO =
+            c -> c.getEstado() == EstadoCuestionario.COMPLETO;
+    private static final Predicate<LineaOrdenMeritoDTO> CUMPLE_MINIMOS =
+            LineaOrdenMeritoDTO::cumpleMinimos;
 
     private static final ThreadLocal<Collator> COLLATOR_ES = ThreadLocal.withInitial(() -> {
         Collator collator = Collator.getInstance(Locale.forLanguageTag("es-AR"));
@@ -58,6 +64,13 @@ public class GestorReportes {
     private final ResultadoCompetenciaDAO resultadoCompetenciaDAO;
     private final ConsultorDAO consultorDAO;
 
+    /**
+     * Construye el gestor de reportes con sus DAOs inyectados por constructor.
+     *
+     * @param evaluacionDAO DAO de evaluaciones.
+     * @param resultadoCompetenciaDAO DAO de resultados por competencia.
+     * @param consultorDAO DAO de consultores.
+     */
     public GestorReportes(
             EvaluacionDAO evaluacionDAO,
             ResultadoCompetenciaDAO resultadoCompetenciaDAO,
@@ -70,6 +83,7 @@ public class GestorReportes {
     /**
      * Lista las evaluaciones registradas para que el consultor elija sobre cuál emitir el orden de mérito.
      */
+    @Override
     @Transactional(readOnly = true)
     public List<EvaluacionResumenDTO> listarEvaluaciones(Long consultorId) {
         verificarConsultorActivo(consultorId);
@@ -78,7 +92,7 @@ public class GestorReportes {
                     Puesto puesto = evaluacion.getPuesto();
                     List<Cuestionario> cuestionarios = evaluacion.getCuestionarios();
                     int completos = (int) cuestionarios.stream()
-                            .filter(c -> c.getEstado() == EstadoCuestionario.COMPLETO)
+                            .filter(CUESTIONARIO_COMPLETO)
                             .count();
                     return new EvaluacionResumenDTO(
                             evaluacion.getId(),
@@ -96,6 +110,7 @@ public class GestorReportes {
     /**
      * Calcula y emite el Orden de Mérito para una evaluación (CU 28).
      */
+    @Override
     @Transactional(readOnly = true)
     public OrdenMeritoDTO emitirOrdenMerito(Long evaluacionId, Long consultorId) {
         verificarConsultorActivo(consultorId);
@@ -142,10 +157,10 @@ public class GestorReportes {
                 .toList();
 
         List<LineaOrdenMeritoDTO> cumplenMinimos = candidatos.stream()
-                .filter(LineaOrdenMeritoDTO::cumpleMinimos)
+                .filter(CUMPLE_MINIMOS)
                 .toList();
         List<LineaOrdenMeritoDTO> noCumplenMinimos = candidatos.stream()
-                .filter(linea -> !linea.cumpleMinimos())
+                .filter(CUMPLE_MINIMOS.negate())
                 .toList();
 
         Puesto puesto = evaluacion.getPuesto();

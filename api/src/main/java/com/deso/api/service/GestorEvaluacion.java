@@ -56,6 +56,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -67,7 +69,9 @@ import java.util.stream.Collectors;
  * modelo recién cuando el candidato lo empieza (CU 26, paso 3).
  */
 @Service
-public class GestorEvaluacion {
+public class GestorEvaluacion implements ServicioEvaluacion {
+
+    private static final Predicate<Consultor> CONSULTOR_ACTIVO = c -> Boolean.TRUE.equals(c.getActivo());
 
     /** Preguntas que el CU 26 sortea por factor: un factor con menos no puede evaluarse. */
     static final int PREGUNTAS_POR_FACTOR = Factor.PREGUNTAS_POR_FACTOR;
@@ -113,6 +117,7 @@ public class GestorEvaluacion {
     }
 
     /** Puestos que se pueden elegir para evaluar (paso 8). */
+    @Override
     @Transactional(readOnly = true)
     public List<PuestoDTO> listarPuestosActivos() {
         return puestoDAO.listarActivos().stream()
@@ -121,6 +126,7 @@ public class GestorEvaluacion {
     }
 
     /** Competencias del puesto con su ponderación y si pueden evaluarse (paso 9 y flujo 9.A). */
+    @Override
     @Transactional(readOnly = true)
     public List<CompetenciaPuestoDTO> consultarCompetenciasPuesto(Long puestoId) {
         Puesto puesto = buscarPuesto(puestoId);
@@ -138,6 +144,7 @@ public class GestorEvaluacion {
      * Paso 6: verifica que ningún candidato tenga un cuestionario activo o en proceso.
      * Si alguno lo tiene, informa quiénes no pueden ser evaluados nuevamente (flujo 6.A).
      */
+    @Override
     @Transactional(readOnly = true)
     public void verificarCandidatos(Collection<Long> candidatoIds) {
         verificarSinCuestionariosAbiertos(new LinkedHashSet<>(candidatoIds));
@@ -147,10 +154,11 @@ public class GestorEvaluacion {
      * Pasos 12 y 13: genera la evaluación con el modelo congelado y un cuestionario ACTIVO por
      * candidato. Vuelve a validar los flujos 6.A y 9.A por si algo cambió desde que se mostraron.
      */
+    @Override
     @Transactional
     public EvaluacionResultadoDTO evaluarCandidatos(EvaluacionDTO datos, Long consultorId) {
         Consultor consultor = consultorDAO.buscarPorId(consultorId)
-                .filter(c -> Boolean.TRUE.equals(c.getActivo()))
+                .filter(CONSULTOR_ACTIVO)
                 .orElseThrow(() -> new CredencialesInvalidasException("La sesión no es válida o venció"));
         Puesto puesto = buscarPuesto(datos.puestoId());
 
@@ -196,7 +204,7 @@ public class GestorEvaluacion {
         Set<String> clavesGeneradas = new HashSet<>();
         for (Candidato candidato : candidatos) {
             Cuestionario cuestionario = new Cuestionario(
-                    evaluacion, candidato, generarClaveUnica(clavesGeneradas), propiedadesCuestionario);
+                    evaluacion, candidato, generarClaveUnica(clavesGeneradas, this::generarClave), propiedadesCuestionario);
             cuestionario.setEstado(EstadoCuestionario.ACTIVO);
             cuestionario.setFechaGeneracion(ahora);
             cuestionario.setFechaCambioEstado(ahora);
@@ -211,6 +219,7 @@ public class GestorEvaluacion {
      * Pasos 15 a 17: arma la planilla con los candidatos evaluados y sus claves y la exporta con
      * el {@link ExportadorPlanilla} inyectado (archivo .xls).
      */
+    @Override
     @Transactional(readOnly = true)
     public ArchivoDTO exportarClavesExcel(Long evaluacionId) {
         Evaluacion evaluacion = evaluacionDAO.buscarConCuestionarios(evaluacionId)
@@ -337,9 +346,9 @@ public class GestorEvaluacion {
     }
 
     /** Clave aleatoria única en el sistema y en el lote que se está generando. */
-    private String generarClaveUnica(Set<String> clavesGeneradas) {
+    private String generarClaveUnica(Set<String> clavesGeneradas, Supplier<String> generadorClave) {
         for (int intento = 0; intento < INTENTOS_CLAVE; intento++) {
-            String clave = generarClave();
+            String clave = generadorClave.get();
             if (!clavesGeneradas.contains(clave) && cuestionarioDAO.buscarPorClave(clave).isEmpty()) {
                 clavesGeneradas.add(clave);
                 return clave;

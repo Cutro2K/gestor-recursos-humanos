@@ -4,28 +4,26 @@ import com.deso.api.dao.EvaluacionDAO;
 import com.deso.api.model.entity.Evaluacion;
 import com.deso.api.model.entity.ModeloCompetencia;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link EvaluacionDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class EvaluacionPostgreSQLDAO implements EvaluacionDAO {
+public class EvaluacionPostgreSQLDAO extends AbstractJpaDAO<Evaluacion, Long> implements EvaluacionDAO {
 
-    @PersistenceContext
-    private EntityManager entityManager;
-
-    @Override
-    @Transactional
-    public Evaluacion guardar(Evaluacion evaluacion) {
-        if (evaluacion.getId() == null) {
-            entityManager.persist(evaluacion);
-            return evaluacion;
-        }
-        return entityManager.merge(evaluacion);
+    /**
+     * Construye el DAO de evaluaciones con el {@link EntityManager} inyectado por constructor.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
+    public EvaluacionPostgreSQLDAO(EntityManager entityManager) {
+        super(entityManager, Evaluacion.class, Evaluacion::getId);
     }
 
     @Override
