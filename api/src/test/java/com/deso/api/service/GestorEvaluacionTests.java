@@ -9,6 +9,7 @@ import com.deso.api.dao.PreguntaDAO;
 import com.deso.api.dao.PuestoDAO;
 import com.deso.api.dao.PuestoDAO.CompetenciaPonderada;
 import com.deso.api.dto.ArchivoDTO;
+import com.deso.api.dto.ClaveIngresoDTO;
 import com.deso.api.dto.CompetenciaPuestoDTO;
 import com.deso.api.dto.CredencialCuestionarioDTO;
 import com.deso.api.dto.EvaluacionDTO;
@@ -17,6 +18,7 @@ import com.deso.api.dto.PuestoDTO;
 import com.deso.api.exception.CredencialesInvalidasException;
 import com.deso.api.exception.EvaluacionNoPermitidaException;
 import com.deso.api.exception.RecursoNoEncontradoException;
+import com.deso.api.exception.ReglaNegocioException;
 import com.deso.api.model.entity.Candidato;
 import com.deso.api.model.entity.Competencia;
 import com.deso.api.model.entity.Consultor;
@@ -240,7 +242,7 @@ class GestorEvaluacionTests {
     @Test
     void evaluarCandidatos_consultorInexistenteOInactivo_lanzaCredencialesInvalidas() {
         when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.empty());
-        EvaluacionDTO dto = new EvaluacionDTO(10L, List.of(1L));
+        EvaluacionDTO dto = evaluacion(10L, 1L);
 
         assertThrows(CredencialesInvalidasException.class, () -> gestor.evaluarCandidatos(dto, 1L));
 
@@ -257,7 +259,7 @@ class GestorEvaluacionTests {
 
         assertThrows(
                 RecursoNoEncontradoException.class,
-                () -> gestor.evaluarCandidatos(new EvaluacionDTO(99L, List.of(1L)), 1L)
+                () -> gestor.evaluarCandidatos(evaluacion(99L, 1L), 1L)
         );
     }
 
@@ -271,7 +273,7 @@ class GestorEvaluacionTests {
 
         RecursoNoEncontradoException ex = assertThrows(
                 RecursoNoEncontradoException.class,
-                () -> gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(1L, 2L)), 1L)
+                () -> gestor.evaluarCandidatos(evaluacion(10L, 1L, 2L), 1L)
         );
         assertTrue(ex.getMessage().contains("2"));
     }
@@ -291,7 +293,7 @@ class GestorEvaluacionTests {
 
         assertThrows(
                 EvaluacionNoPermitidaException.class,
-                () -> gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(1L)), 1L)
+                () -> gestor.evaluarCandidatos(evaluacion(10L, 1L), 1L)
         );
     }
 
@@ -307,7 +309,7 @@ class GestorEvaluacionTests {
 
         EvaluacionNoPermitidaException ex = assertThrows(
                 EvaluacionNoPermitidaException.class,
-                () -> gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(1L)), 1L)
+                () -> gestor.evaluarCandidatos(evaluacion(10L, 1L), 1L)
         );
         assertTrue(ex.getMessage().contains("no tiene competencias asociadas"));
     }
@@ -329,7 +331,7 @@ class GestorEvaluacionTests {
 
         EvaluacionNoPermitidaException ex = assertThrows(
                 EvaluacionNoPermitidaException.class,
-                () -> gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(1L)), 1L)
+                () -> gestor.evaluarCandidatos(evaluacion(10L, 1L), 1L)
         );
         assertTrue(ex.getMessage().contains("Arquitectura"));
     }
@@ -361,10 +363,7 @@ class GestorEvaluacionTests {
         ponderaciones.addAll(ponderarPregunta(p2, opcion));
         when(preguntaDAO.buscarPonderaciones(List.of(1001L, 1002L))).thenReturn(ponderaciones);
 
-        // Simula una colisión en la primera búsqueda de clave para cubrir reintento
-        when(cuestionarioDAO.buscarPorClave(anyString()))
-                .thenReturn(Optional.of(new Cuestionario()))
-                .thenReturn(Optional.empty());
+        when(cuestionarioDAO.buscarPorClave(anyString())).thenReturn(Optional.empty());
 
         when(evaluacionDAO.guardar(any(Evaluacion.class))).thenAnswer(inv -> {
             Evaluacion ev = inv.getArgument(0);
@@ -372,7 +371,7 @@ class GestorEvaluacionTests {
             return ev;
         });
 
-        EvaluacionResultadoDTO resultado = gestor.evaluarCandidatos(new EvaluacionDTO(10L, List.of(2L, 1L)), 1L);
+        EvaluacionResultadoDTO resultado = gestor.evaluarCandidatos(evaluacion(10L, 2L, 1L), 1L);
 
         assertEquals(77L, resultado.evaluacionId());
         assertEquals(10L, resultado.puestoId());
@@ -386,9 +385,9 @@ class GestorEvaluacionTests {
         CredencialCuestionarioDTO cred2 = resultado.credenciales().get(1);
         assertEquals("Álvarez", cred1.apellido());
         assertEquals("Sosa", cred2.apellido());
-        assertEquals(8, cred1.claveIngreso().length());
-        assertEquals(8, cred2.claveIngreso().length());
-        assertNotEquals(cred1.claveIngreso(), cred2.claveIngreso());
+        // Se guardan las claves que el actor vio en el paso 11, sin generar otras.
+        assertEquals(claveDe(1L), cred1.claveIngreso());
+        assertEquals(claveDe(2L), cred2.claveIngreso());
 
         ArgumentCaptor<Evaluacion> evalCaptor = ArgumentCaptor.forClass(Evaluacion.class);
         verify(evaluacionDAO).guardar(evalCaptor.capture());
@@ -399,6 +398,82 @@ class GestorEvaluacionTests {
         assertEquals(2, guardada.getModelo().getCompetencias().getFirst().getFactores().getFirst().getPreguntas().size());
         assertEquals(2, guardada.getCuestionarios().size());
         assertTrue(guardada.getCuestionarios().stream().allMatch(c -> c.getEstado() == EstadoCuestionario.ACTIVO));
+    }
+
+    // -------------------------------------------------------------------------
+    // generarClaves (paso 11) y validación de las claves al finalizar
+    // -------------------------------------------------------------------------
+
+    @Test
+    void generarClaves_unaClaveValidaYDistintaPorCandidatoSinRepetirCandidatos() {
+        when(cuestionarioDAO.buscarPorClave(anyString())).thenReturn(Optional.empty());
+
+        List<ClaveIngresoDTO> claves = gestor.generarClaves(List.of(3L, 1L, 3L));
+
+        assertEquals(List.of(3L, 1L), claves.stream().map(ClaveIngresoDTO::candidatoId).toList());
+        assertTrue(claves.stream().allMatch(c -> GestorEvaluacion.esClaveValida(c.claveIngreso())));
+        assertNotEquals(claves.get(0).claveIngreso(), claves.get(1).claveIngreso());
+        verify(evaluacionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void generarClaves_claveYaUsada_reintentaConOtra() {
+        when(cuestionarioDAO.buscarPorClave(anyString()))
+                .thenReturn(Optional.of(new Cuestionario()))
+                .thenReturn(Optional.empty());
+
+        List<ClaveIngresoDTO> claves = gestor.generarClaves(List.of(1L));
+
+        assertEquals(1, claves.size());
+        verify(cuestionarioDAO, org.mockito.Mockito.times(2)).buscarPorClave(anyString());
+    }
+
+    @Test
+    void esClaveValida_exigeOchoCaracteresDelAlfabetoConLetrasYDigitos() {
+        assertTrue(GestorEvaluacion.esClaveValida("AB23CD45"));
+        assertFalse(GestorEvaluacion.esClaveValida("ABCDEFGH"));
+        assertFalse(GestorEvaluacion.esClaveValida("23456789"));
+        assertFalse(GestorEvaluacion.esClaveValida("AB23CD4"));
+        assertFalse(GestorEvaluacion.esClaveValida("AB23CD4O"));
+        assertFalse(GestorEvaluacion.esClaveValida(null));
+    }
+
+    @Test
+    void evaluarCandidatos_clavesInvalidasRepetidasODuplicadas_lanzaReglaNegocio() {
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.of(crearConsultorActivo(1L)));
+        when(puestoDAO.buscarPorId(10L)).thenReturn(Optional.of(crearPuesto(10L, "P-10", "Analista", "Acme")));
+
+        EvaluacionDTO invalida = new EvaluacionDTO(10L, List.of(new ClaveIngresoDTO(1L, "ABCDEFGH")));
+        EvaluacionDTO repetida = new EvaluacionDTO(10L, List.of(
+                new ClaveIngresoDTO(1L, "AB23CD45"), new ClaveIngresoDTO(2L, "AB23CD45")));
+        EvaluacionDTO candidatoDuplicado = new EvaluacionDTO(10L, List.of(
+                new ClaveIngresoDTO(1L, "AB23CD45"), new ClaveIngresoDTO(1L, "XY67ZW89")));
+
+        assertThrows(ReglaNegocioException.class, () -> gestor.evaluarCandidatos(invalida, 1L));
+        assertThrows(ReglaNegocioException.class, () -> gestor.evaluarCandidatos(repetida, 1L));
+        assertThrows(ReglaNegocioException.class, () -> gestor.evaluarCandidatos(candidatoDuplicado, 1L));
+        verify(evaluacionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void evaluarCandidatos_claveYaEnUso_lanzaEvaluacionNoPermitida() {
+        when(consultorDAO.buscarPorId(1L)).thenReturn(Optional.of(crearConsultorActivo(1L)));
+        when(puestoDAO.buscarPorId(10L)).thenReturn(Optional.of(crearPuesto(10L, "P-10", "Analista", "Acme")));
+        when(cuestionarioDAO.buscarPorClave(claveDe(1L))).thenReturn(Optional.of(new Cuestionario()));
+
+        assertThrows(EvaluacionNoPermitidaException.class, () -> gestor.evaluarCandidatos(evaluacion(10L, 1L), 1L));
+        verify(evaluacionDAO, never()).guardar(any());
+    }
+
+    /** Body del paso 12: cada candidato con una clave válida y distinta, como las del paso 11. */
+    private static EvaluacionDTO evaluacion(Long puestoId, Long... candidatoIds) {
+        return new EvaluacionDTO(puestoId, java.util.Arrays.stream(candidatoIds)
+                .map(id -> new ClaveIngresoDTO(id, claveDe(id)))
+                .toList());
+    }
+
+    private static String claveDe(Long candidatoId) {
+        return String.format("CLAVE%03d", candidatoId).replace('0', '2').replace('1', '3');
     }
 
     // -------------------------------------------------------------------------

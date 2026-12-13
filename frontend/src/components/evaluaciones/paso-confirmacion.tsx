@@ -5,10 +5,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Modal, Stack, Surface, useToast } from "react-ui-lib";
 import { Tabla } from "@/components/ui/tabla/tabla";
+import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { ApiError } from "@/service/api";
 import type { Candidato } from "@/service/candidatos";
-import { descargarClavesExcel, evaluarCandidatos } from "@/service/evaluaciones";
-import type { EvaluacionResultado, Puesto } from "@/service/evaluaciones";
+import { descargarClavesExcel, evaluarCandidatos, generarClaves } from "@/service/evaluaciones";
+import type { ClaveIngreso, EvaluacionResultado, Puesto } from "@/service/evaluaciones";
 import styles from "./evaluaciones.module.css";
 
 /** Selector nativo de "Guardar como" (Chrome y Edge); Firefox y Safari no lo tienen. */
@@ -44,17 +45,49 @@ type PasoConfirmacionProps = {
 };
 
 /**
- * Pasos 11 a 18 del CU 25: lista final de candidatos, [Finalizar] genera la evaluación y las
- * claves, y el sistema ofrece exportarlas a un archivo Excel en la carpeta que elija el actor.
+ * Pasos 11 a 18 del CU 25: lista final de candidatos con su clave de ingreso (paso 11),
+ * [Finalizar] guarda la evaluación con esas claves y el sistema ofrece exportarlas a un archivo
+ * Excel en la carpeta que elija el actor. Responder que no (14.A) finaliza el caso de uso.
  */
 export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: PasoConfirmacionProps) {
   const router = useRouter();
   const toast = useToast();
+  const [claves, setClaves] = useState<ClaveIngreso[] | null>(null);
+  const [cargandoClaves, setCargandoClaves] = useState(true);
+  const [revision, setRevision] = useState(0);
   const [generando, setGenerando] = useState(false);
   const [resultado, setResultado] = useState<EvaluacionResultado | null>(null);
   const [exportando, setExportando] = useState(false);
-  const [preguntarExportacion, setPreguntarExportacion] = useState(false);
   const archivo = useRef<Promise<Blob> | null>(null);
+  const { reportError, feedback, hasRetryError, clearError } = useErrorFeedback({ retrying: cargandoClaves });
+  const candidatoIds = useMemo(() => candidatos.map((c) => c.id), [candidatos]);
+
+  // Paso 11: las claves se generan al llegar a este paso para mostrarlas antes de Finalizar.
+  // No se guardan hasta Finalizar: si el actor cancela (12.A) o vuelve atrás, se descartan.
+  useEffect(() => {
+    const controller = new AbortController();
+    void generarClaves(candidatoIds, controller.signal)
+      .then((generadas) => {
+        if (controller.signal.aborted) return;
+        setClaves(generadas);
+        clearError();
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        reportError(error, {
+          title: "No pudimos generar las claves de ingreso",
+          fallback: "No pudimos generar las claves de ingreso de los candidatos.",
+          retry: () => {
+            setCargandoClaves(true);
+            setRevision((r) => r + 1);
+          },
+        });
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCargandoClaves(false);
+      });
+    return () => controller.abort();
+  }, [candidatoIds, revision, reportError, clearError]);
 
   const ordenados = useMemo(
     () =>
@@ -64,9 +97,9 @@ export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: P
       ),
     [candidatos],
   );
-  const claves = useMemo(
-    () => new Map(resultado?.credenciales.map((c) => [c.candidatoId, c.claveIngreso]) ?? []),
-    [resultado],
+  const clavePorCandidato = useMemo(
+    () => new Map(claves?.map((c) => [c.candidatoId, c.claveIngreso]) ?? []),
+    [claves],
   );
 
   // Pide el Excel apenas se genera la evaluación: así, al elegir exportarlo, la descarga sale
@@ -80,10 +113,10 @@ export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: P
 
   /** Pasos 12 y 13. */
   async function finalizar() {
+    if (!claves) return;
     setGenerando(true);
     try {
-      setResultado(await evaluarCandidatos(puesto.id, candidatos.map((c) => c.id)));
-      setPreguntarExportacion(true);
+      setResultado(await evaluarCandidatos(puesto.id, claves));
     } catch (error) {
       const mensaje = error instanceof Error ? error.message : "No se pudo generar la evaluación.";
       toast.error(
@@ -101,10 +134,10 @@ export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: P
   const cuestionariosGenerados =
     cantidad === 1 ? "Se generó 1 cuestionario" : `Se generaron ${cantidad} cuestionarios`;
 
-  /** Flujo 14.A: no exporta; las claves quedan a la vista para que el consultor pueda leerlas. */
+  /** Flujo 14.A: no exporta y el caso de uso finaliza (14.A.1), volviendo a la pantalla principal. */
   function noExportar() {
-    setPreguntarExportacion(false);
     toast.success("Evaluación generada", `${cuestionariosGenerados} para ${puesto.nombre}.`);
+    router.push("/");
   }
 
   /** Pasos 14 a 17; cancelar el selector de carpeta vuelve a la pregunta (16.A). */
@@ -140,6 +173,8 @@ export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: P
       setExportando(false);
     }
   }
+
+  if (hasRetryError) return feedback;
 
   return (
     <Stack gap="lg" layout={false}>
@@ -178,26 +213,17 @@ export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: P
               encabezado: "Clave de ingreso",
               tipo: "codigo",
               celda: (candidato) => {
-                const clave = claves.get(candidato.id);
+                const clave = clavePorCandidato.get(candidato.id);
                 return clave ? (
                   <span className={styles.clave}>{clave}</span>
                 ) : (
-                  <span className={styles.pendiente}>Se genera al finalizar</span>
+                  <span className={styles.pendiente}>{cargandoClaves ? "Generando…" : "Sin clave"}</span>
                 );
               },
             },
           ]}
         />
       </Surface>
-
-      {resultado && !preguntarExportacion && (
-        <div className={styles.accionesPaso}>
-          <Button variant="secondary" onClick={() => router.push("/")}>
-            Ir al inicio
-          </Button>
-          <Button onClick={() => setPreguntarExportacion(true)}>Exportar a Excel</Button>
-        </div>
-      )}
 
       {!resultado && (
         <div className={styles.accionesPaso}>
@@ -207,14 +233,18 @@ export function PasoConfirmacion({ encabezado, puesto, candidatos, onVolver }: P
           <Button variant="secondary" onClick={() => router.push("/")} disabled={generando}>
             Cancelar
           </Button>
-          <Button onClick={() => void finalizar()} loading={generando} disabled={generando}>
+          <Button
+            onClick={() => void finalizar()}
+            loading={generando}
+            disabled={generando || cargandoClaves || claves === null}
+          >
             {generando ? "Generando cuestionarios…" : "Finalizar"}
           </Button>
         </div>
       )}
 
       <Modal
-        open={resultado !== null && preguntarExportacion}
+        open={resultado !== null}
         // Cerrar (clic afuera o Escape) equivale a responder "No"; mientras exporta no se cierra.
         onOpenChange={(abierto) => {
           if (!abierto && !exportando) noExportar();

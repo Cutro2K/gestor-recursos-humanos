@@ -113,7 +113,18 @@ class EvaluacionControllerTests {
         assertThat(competencias.get(0).path("nombre").asString()).isEqualTo("Gestión de Proyectos");
         assertThat(competencias.get(0).path("evaluable").asBoolean()).isTrue();
 
-        HttpResponse<String> creada = post("", "{\"puestoId\":1,\"candidatoIds\":[10,20,10]}", token);
+        // Paso 11: las claves se generan antes de Finalizar, sin guardar nada todavía.
+        HttpResponse<String> generadas = post("/claves", "{\"candidatoIds\":[10,20,10]}", token);
+        assertThat(generadas.statusCode()).isEqualTo(200);
+        JsonNode claves = json.readTree(generadas.body());
+        assertThat(claves).hasSize(2);
+        assertThat(claves.get(0).path("candidatoId").asLong()).isEqualTo(10);
+        assertThat(claves.get(0).path("claveIngreso").asString()).matches("[A-Z2-9]{8}");
+        assertThat(contar("cuestionario")).isZero();
+        assertThat(post("/claves", "{\"candidatoIds\":[10]}", null).statusCode()).isEqualTo(401);
+
+        // Pasos 12 y 13: se guardan exactamente las claves que se mostraron.
+        HttpResponse<String> creada = post("", "{\"puestoId\":1,\"claves\":" + claves + "}", token);
         assertThat(creada.statusCode()).isEqualTo(201);
         JsonNode resultado = json.readTree(creada.body());
         long evaluacionId = resultado.path("evaluacionId").asLong();
@@ -123,7 +134,8 @@ class EvaluacionControllerTests {
         assertThat(credenciales).hasSize(2);
         assertThat(credenciales.get(0).path("apellido").asString()).isEqualTo("López");
         assertThat(credenciales.get(0).path("tipoDocumento").asString()).isEqualTo("DNI");
-        assertThat(credenciales.get(0).path("claveIngreso").asString()).matches("[A-Z2-9]{8}");
+        assertThat(credenciales.get(0).path("claveIngreso").asString()).isEqualTo(claves.get(1).path("claveIngreso").asString());
+        assertThat(credenciales.get(1).path("claveIngreso").asString()).isEqualTo(claves.get(0).path("claveIngreso").asString());
 
         // Modelo congelado completo y cuestionarios ACTIVO sin preguntas todavía (las sortea el CU 26).
         assertThat(contar("modelo_evaluacion")).isEqualTo(1);
@@ -141,7 +153,7 @@ class EvaluacionControllerTests {
         assertThat(repetida.statusCode()).isEqualTo(409);
         assertThat(json.readTree(repetida.body()).path("message").asString())
                 .contains("López, María").contains("Pérez, Juan");
-        assertThat(post("", "{\"puestoId\":1,\"candidatoIds\":[10]}", token).statusCode()).isEqualTo(409);
+        assertThat(post("", cuerpo(1, 10), token).statusCode()).isEqualTo(409);
 
         HttpResponse<byte[]> excel = getBytes("/" + evaluacionId + "/claves", token);
         assertThat(excel.statusCode()).isEqualTo(200);
@@ -170,7 +182,7 @@ class EvaluacionControllerTests {
         assertThat(competencias.get(1).path("nombre").asString()).isEqualTo("Lealtad");
         assertThat(competencias.get(1).path("evaluable").asBoolean()).isFalse();
 
-        HttpResponse<String> respuesta = post("", "{\"puestoId\":1,\"candidatoIds\":[10]}", token);
+        HttpResponse<String> respuesta = post("", cuerpo(1, 10), token);
         assertThat(respuesta.statusCode()).isEqualTo(409);
         assertThat(json.readTree(respuesta.body()).path("message").asString())
                 .startsWith("Las siguientes competencias no pueden ser evaluadas: Lealtad.");
@@ -179,15 +191,18 @@ class EvaluacionControllerTests {
 
     @Test
     void validaLaSesionYLosDatosDeEntrada() throws Exception {
-        assertThat(post("", "{\"puestoId\":1,\"candidatoIds\":[10]}", null).statusCode()).isEqualTo(401);
+        assertThat(post("", cuerpo(1, 10), null).statusCode()).isEqualTo(401);
         String tokenCandidato = emisorTokens.emitirAccess("10", "CANDIDATO", Instant.now().plusSeconds(300));
-        assertThat(post("", "{\"puestoId\":1,\"candidatoIds\":[10]}", tokenCandidato).statusCode()).isEqualTo(401);
+        assertThat(post("", cuerpo(1, 10), tokenCandidato).statusCode()).isEqualTo(401);
 
-        assertThat(post("", "{\"puestoId\":1,\"candidatoIds\":[]}", token).statusCode()).isEqualTo(400);
-        assertThat(post("", "{\"candidatoIds\":[10]}", token).statusCode()).isEqualTo(400);
+        assertThat(post("", "{\"puestoId\":1,\"claves\":[]}", token).statusCode()).isEqualTo(400);
+        assertThat(post("", "{\"claves\":[{\"candidatoId\":10,\"claveIngreso\":\"" + claveDe(10) + "\"}]}", token).statusCode()).isEqualTo(400);
         assertThat(post("/verificacion-candidatos", "{\"candidatoIds\":[]}", null).statusCode()).isEqualTo(400);
-        assertThat(post("", "{\"puestoId\":999,\"candidatoIds\":[10]}", token).statusCode()).isEqualTo(404);
-        assertThat(post("", "{\"puestoId\":1,\"candidatoIds\":[10,77]}", token).statusCode()).isEqualTo(404);
+        assertThat(post("", cuerpo(999, 10), token).statusCode()).isEqualTo(404);
+        assertThat(post("", cuerpo(1, 10, 77), token).statusCode()).isEqualTo(404);
+        assertThat(post("", "{\"puestoId\":1,\"claves\":[{\"candidatoId\":10,\"claveIngreso\":\"abc\"}]}", token).statusCode()).isEqualTo(400);
+        assertThat(post("", "{\"puestoId\":1,\"claves\":[{\"candidatoId\":10,\"claveIngreso\":\"ABCDEFGH\"}]}", token).statusCode()).isEqualTo(422);
+        assertThat(post("/claves", "{\"candidatoIds\":[]}", token).statusCode()).isEqualTo(400);
         assertThat(get("/puestos/999/competencias").statusCode()).isEqualTo(404);
         assertThat(get("/puestos/0/competencias").statusCode()).isEqualTo(400);
         assertThat(contar("evaluacion")).isZero();
@@ -199,7 +214,7 @@ class EvaluacionControllerTests {
 
     @Test
     void listaEvaluacionesYEmiteOrdenDeMerito() throws Exception {
-        HttpResponse<String> creada = post("", "{\"puestoId\":1,\"candidatoIds\":[10,20]}", token);
+        HttpResponse<String> creada = post("", cuerpo(1, 10, 20), token);
         assertThat(creada.statusCode()).isEqualTo(201);
         long evaluacionId = json.readTree(creada.body()).path("evaluacionId").asLong();
 
@@ -295,6 +310,18 @@ class EvaluacionControllerTests {
 
     private HttpResponse<byte[]> getBytes(String sufijo, String accessToken) throws Exception {
         return CLIENTE.send(request(sufijo, accessToken).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    /** Body de POST /api/evaluaciones con una clave válida y distinta por candidato. */
+    private static String cuerpo(long puestoId, long... candidatoIds) {
+        String claves = java.util.Arrays.stream(candidatoIds)
+                .mapToObj(id -> "{\"candidatoId\":" + id + ",\"claveIngreso\":\"" + claveDe(id) + "\"}")
+                .collect(java.util.stream.Collectors.joining(","));
+        return "{\"puestoId\":" + puestoId + ",\"claves\":[" + claves + "]}";
+    }
+
+    private static String claveDe(long candidatoId) {
+        return String.format("CLAVE%03d", candidatoId).replace('0', '2').replace('1', '3');
     }
 
     private HttpResponse<String> post(String sufijo, String cuerpoJson, String accessToken) throws Exception {

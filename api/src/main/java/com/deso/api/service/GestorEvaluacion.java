@@ -9,6 +9,7 @@ import com.deso.api.dao.PreguntaDAO;
 import com.deso.api.dao.PuestoDAO;
 import com.deso.api.dao.PuestoDAO.CompetenciaPonderada;
 import com.deso.api.dto.ArchivoDTO;
+import com.deso.api.dto.ClaveIngresoDTO;
 import com.deso.api.dto.CompetenciaPuestoDTO;
 import com.deso.api.dto.CredencialCuestionarioDTO;
 import com.deso.api.dto.EvaluacionDTO;
@@ -17,6 +18,7 @@ import com.deso.api.dto.PuestoDTO;
 import com.deso.api.exception.CredencialesInvalidasException;
 import com.deso.api.exception.EvaluacionNoPermitidaException;
 import com.deso.api.exception.RecursoNoEncontradoException;
+import com.deso.api.exception.ReglaNegocioException;
 import com.deso.api.model.entity.Candidato;
 import com.deso.api.model.entity.Competencia;
 import com.deso.api.model.entity.Consultor;
@@ -151,6 +153,19 @@ public class GestorEvaluacion implements ServicioEvaluacion {
     }
 
     /**
+     * Paso 11: genera una clave de ingreso para cada candidato a evaluar, para que el actor la vea
+     * antes de Finalizar. No guarda nada: si el actor cancela (12.A), las claves se descartan.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<ClaveIngresoDTO> generarClaves(Collection<Long> candidatoIds) {
+        Set<String> clavesGeneradas = new HashSet<>();
+        return new LinkedHashSet<>(candidatoIds).stream()
+                .map(id -> new ClaveIngresoDTO(id, generarClaveUnica(clavesGeneradas, this::generarClave)))
+                .toList();
+    }
+
+    /**
      * Pasos 12 y 13: genera la evaluación con el modelo congelado y un cuestionario ACTIVO por
      * candidato. Vuelve a validar los flujos 6.A y 9.A por si algo cambió desde que se mostraron.
      */
@@ -163,7 +178,8 @@ public class GestorEvaluacion implements ServicioEvaluacion {
         Puesto puesto = buscarPuesto(datos.puestoId());
 
         // Bloquea a los candidatos antes de verificar: otra evaluación simultánea espera acá.
-        Set<Long> ids = new LinkedHashSet<>(datos.candidatoIds());
+        Map<Long, String> claves = validarClaves(datos.claves());
+        Set<Long> ids = claves.keySet();
         List<Candidato> candidatos = candidatoDAO.bloquearActivosPorIds(ids);
         if (candidatos.size() < ids.size()) {
             Set<Long> encontrados = candidatos.stream().map(Candidato::getId).collect(Collectors.toSet());
@@ -201,10 +217,9 @@ public class GestorEvaluacion implements ServicioEvaluacion {
         evaluacion.setNombreArchivoExcel(nombreArchivoExcel(ahora, puesto.getNombre()));
         evaluacion.setModelo(congelarModelo(evaluacion, modelo, ahora, version));
 
-        Set<String> clavesGeneradas = new HashSet<>();
         for (Candidato candidato : candidatos) {
             Cuestionario cuestionario = new Cuestionario(
-                    evaluacion, candidato, generarClaveUnica(clavesGeneradas, this::generarClave), propiedadesCuestionario);
+                    evaluacion, candidato, claves.get(candidato.getId()), propiedadesCuestionario);
             cuestionario.setEstado(EstadoCuestionario.ACTIVO);
             cuestionario.setFechaGeneracion(ahora);
             cuestionario.setFechaCambioEstado(ahora);
@@ -343,6 +358,42 @@ public class GestorEvaluacion implements ServicioEvaluacion {
             }
         }
         return snapshot;
+    }
+
+    /**
+     * Las claves llegan del paso 11, donde el actor ya las vio: se guardan tal cual, pero antes se
+     * verifica que cumplan el requerimiento especial del CU 25 y que sigan sin usarse.
+     */
+    private Map<Long, String> validarClaves(List<ClaveIngresoDTO> claves) {
+        Map<Long, String> porCandidato = new LinkedHashMap<>();
+        Set<String> usadas = new HashSet<>();
+        for (ClaveIngresoDTO clave : claves) {
+            if (porCandidato.putIfAbsent(clave.candidatoId(), clave.claveIngreso()) != null) {
+                throw new ReglaNegocioException(
+                        "El candidato con ID " + clave.candidatoId() + " tiene más de una clave de ingreso.");
+            }
+            if (!esClaveValida(clave.claveIngreso())) {
+                throw new ReglaNegocioException("La clave de ingreso " + clave.claveIngreso()
+                        + " no es válida: debe tener " + LONGITUD_CLAVE + " caracteres, con letras y dígitos.");
+            }
+            if (!usadas.add(clave.claveIngreso())) {
+                throw new ReglaNegocioException(
+                        "La clave de ingreso " + clave.claveIngreso() + " está repetida entre los candidatos.");
+            }
+            if (cuestionarioDAO.buscarPorClave(clave.claveIngreso()).isPresent()) {
+                throw new EvaluacionNoPermitidaException("La clave de ingreso " + clave.claveIngreso()
+                        + " ya está en uso. Vuelva a la pantalla anterior para generar claves nuevas.");
+            }
+        }
+        return porCandidato;
+    }
+
+    static boolean esClaveValida(String clave) {
+        return clave != null
+                && clave.length() == LONGITUD_CLAVE
+                && clave.chars().allMatch(c -> CARACTERES_CLAVE.indexOf(c) >= 0)
+                && clave.chars().anyMatch(c -> LETRAS_CLAVE.indexOf(c) >= 0)
+                && clave.chars().anyMatch(c -> DIGITOS_CLAVE.indexOf(c) >= 0);
     }
 
     /** Clave aleatoria única en el sistema y en el lote que se está generando. */
