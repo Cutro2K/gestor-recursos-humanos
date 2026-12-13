@@ -1,0 +1,3 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+6201;;Sin Apellido;36200001;DNI;1990-01-01;H;Argentina;a@cu06.test;Terciario;False
+6202;Sin Tipo;Doc;36200002;XX;1990-01-01;H;Argentina;b@cu06.test;Terciario;False
