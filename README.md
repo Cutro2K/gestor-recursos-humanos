@@ -246,7 +246,8 @@ A continuación se listan los Casos de Uso implementados y sus respectivos endpo
 | **CU 25:** Verificar candidatos | `POST` | `/api/evaluaciones/verificacion-candidatos` | Rechaza a los candidatos con cuestionarios activos o en proceso. |
 | **CU 25:** Puestos evaluables | `GET` | `/api/evaluaciones/puestos` | Funciones o puestos que se pueden elegir para evaluar. |
 | **CU 25:** Competencias del puesto | `GET` | `/api/evaluaciones/puestos/{puestoId}/competencias` | Competencias requeridas, indicando cuáles no pueden evaluarse. |
-| **CU 25:** Evaluar candidatos | `POST` | `/api/evaluaciones` | Genera la evaluación y un cuestionario con clave para cada candidato. |
+| **CU 25:** Generar claves de ingreso | `POST` | `/api/evaluaciones/claves` | Genera una clave por candidato para mostrarla antes de Finalizar (paso 11). No guarda nada. |
+| **CU 25:** Evaluar candidatos | `POST` | `/api/evaluaciones` | Guarda la evaluación y un cuestionario por candidato con la clave generada en el paso 11. |
 | **CU 25:** Exportar claves | `GET` | `/api/evaluaciones/{evaluacionId}/claves` | Descarga el Excel (`.xls`) con las claves de ingreso. |
 | **CU 26:** Completar cuestionario | `GET` | `/api/cuestionarios/actual` | Estado e instrucciones del cuestionario del candidato en sesión (aplica los plazos). |
 | **CU 26:** Completar cuestionario | `POST` | `/api/cuestionarios/{id}/iniciar` | Acepta las instrucciones, sortea las preguntas y arma los bloques. |

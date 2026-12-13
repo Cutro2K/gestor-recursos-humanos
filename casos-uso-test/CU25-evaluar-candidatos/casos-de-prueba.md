@@ -7,7 +7,8 @@
   - `POST /api/evaluaciones/verificacion-candidatos` (paso 6 / 6.A: 204 o 409)
   - `GET /api/evaluaciones/puestos` (paso 8)
   - `GET /api/evaluaciones/puestos/{id}/competencias` (paso 9 / 9.A)
-  - `POST /api/evaluaciones` (pasos 12 y 13)
+  - `POST /api/evaluaciones/claves` (paso 11: genera las claves sin guardarlas)
+  - `POST /api/evaluaciones` (pasos 12 y 13: guarda la evaluación con las claves del paso 11)
   - `GET /api/evaluaciones/{id}/claves` (pasos 15 a 17, Excel `.xls`)
 - **Implementación:** completa.
 
@@ -71,14 +72,20 @@ No aparece el diálogo de 9.A.
 6. **Siguiente** (paso 10).
 
 **Esperado (paso 11):** paso "Confirmación y claves" con la lista ordenada por apellido (Gómez,
-Herrera, Luna): Apellido, Nombre, Tipo de documento, N.º de documento y Clave de ingreso. Botones
-**Volver**, **Cancelar** y **Finalizar**.
+Herrera, Luna): Apellido, Nombre, Tipo de documento, N.º de documento y Clave de ingreso. La
+columna Clave de ingreso ya muestra una clave para cada candidato **antes** de Finalizar. Anotar las
+3 claves. Botones **Volver**, **Cancelar** y **Finalizar**. Todavía no se guardó nada:
+```sql
+SELECT count(*) FROM cuestionario c JOIN candidato ca ON ca.id = c.candidato_id WHERE ca.nro_candidato IN (2501, 2502, 2506) AND c.estado = 'ACTIVO';
+```
+devuelve 0.
 
 7. **Finalizar** (paso 12).
 
 **Esperado (paso 13):** "Generando cuestionarios…" y después el diálogo "Evaluación generada" con
 "Se generaron 3 cuestionarios en estado activo. ¿Desea exportar la lista de candidatos con sus
-claves a un archivo Excel?" y los botones **No** y **Sí, exportar**. La tabla ya muestra las claves.
+claves a un archivo Excel?" y los botones **No** y **Sí, exportar**. Las claves de la tabla son las
+mismas que se anotaron en el paso 11.
 
 8. **Sí, exportar** (paso 14).
 
@@ -214,9 +221,9 @@ devuelve 0.
 #### CP-25-16
 1. Evaluar a **Méndez, Camila** (2507) para CU25 Coordinador de Proyectos → **Finalizar** → **No**.
 
-**Esperado:** toast "Evaluación generada – Se generó 1 cuestionario para CU25 Coordinador de
-Proyectos.". Las claves quedan a la vista con los botones **Ir al inicio** y **Exportar a Excel**.
-La evaluación ya está guardada.
+**Esperado:** el caso de uso finaliza (14.A.1): toast "Evaluación generada – Se generó 1
+cuestionario para CU25 Coordinador de Proyectos." y vuelta a `/`. La evaluación ya está guardada.
+Escape o un clic fuera del diálogo equivalen a responder **No**.
 
 ### Rama 16.A: cancelar el "Guardar como"
 
@@ -229,5 +236,4 @@ La evaluación ya está guardada.
 
 ## Diferencias con el enunciado
 
-- **Paso 11:** las claves se ven recién **después** de Finalizar, porque se generan al guardar.
-- La rama 14.A no termina el CU automáticamente: quedan las claves a la vista con **Ir al inicio**.
+Ninguna conocida.
