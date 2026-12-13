@@ -1,5 +1,6 @@
 package com.deso.api.controller;
 
+import com.deso.api.config.OpenApiConfig;
 import com.deso.api.dto.ArchivoDTO;
 import com.deso.api.dto.CandidatosAEvaluarDTO;
 import com.deso.api.dto.CompetenciaPuestoDTO;
@@ -10,9 +11,17 @@ import com.deso.api.dto.OrdenMeritoDTO;
 import com.deso.api.dto.PuestoDTO;
 import com.deso.api.exception.CredencialesInvalidasException;
 import com.deso.api.security.EmisorTokens;
-import com.deso.api.service.GestorAutenticacion;
-import com.deso.api.service.GestorEvaluacion;
-import com.deso.api.service.GestorReportes;
+import com.deso.api.service.ServicioAutenticacion;
+import com.deso.api.service.ServicioEvaluacion;
+import com.deso.api.service.ServicioReportes;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.ContentDisposition;
@@ -48,59 +57,96 @@ import java.util.List;
  */
 @RestController
 @RequestMapping(value = "/api/evaluaciones", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "Evaluaciones y Orden de Mérito", description = "Evaluación de candidatos, exportación de claves y emisión de orden de mérito (CU 25 y CU 28).")
 public class EvaluacionController {
 
-    private final GestorEvaluacion gestorEvaluacion;
-    private final GestorReportes gestorReportes;
+    private final ServicioEvaluacion servicioEvaluacion;
+    private final ServicioReportes servicioReportes;
     private final EmisorTokens emisorTokens;
 
     public EvaluacionController(
-            GestorEvaluacion gestorEvaluacion,
-            GestorReportes gestorReportes,
+            ServicioEvaluacion servicioEvaluacion,
+            ServicioReportes servicioReportes,
             EmisorTokens emisorTokens) {
-        this.gestorEvaluacion = gestorEvaluacion;
-        this.gestorReportes = gestorReportes;
+        this.servicioEvaluacion = servicioEvaluacion;
+        this.servicioReportes = servicioReportes;
         this.emisorTokens = emisorTokens;
     }
 
+    @Operation(summary = "Listar evaluaciones", description = "Lista las evaluaciones registradas para consultar o emitir su orden de mérito.")
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_AUTH)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Listado de evaluaciones"),
+            @ApiResponse(responseCode = "401", description = "Sesión de consultor requerida")
+    })
     @GetMapping
     public List<EvaluacionResumenDTO> listarEvaluaciones(
-            @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
-        return gestorReportes.listarEvaluaciones(consultorEnSesion(accessToken));
+            @Parameter(hidden = true) @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
+        return servicioReportes.listarEvaluaciones(consultorEnSesion(accessToken));
     }
 
+    @Operation(summary = "Listar puestos evaluables", description = "Lista los puestos activos disponibles para seleccionar en una evaluación.")
+    @ApiResponse(responseCode = "200", description = "Listado de puestos activos")
     @GetMapping("/puestos")
     public List<PuestoDTO> listarPuestos() {
-        return gestorEvaluacion.listarPuestosActivos();
+        return servicioEvaluacion.listarPuestosActivos();
     }
 
+    @Operation(summary = "Consultar competencias del puesto", description = "Devuelve las competencias del puesto con su ponderación mínima y si son evaluables.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Competencias consultadas"),
+            @ApiResponse(responseCode = "404", description = "Puesto no encontrado")
+    })
     @GetMapping("/puestos/{puestoId}/competencias")
     public List<CompetenciaPuestoDTO> consultarCompetenciasPuesto(
             @PathVariable @Positive(message = "El ID del puesto debe ser positivo.") Long puestoId) {
-        return gestorEvaluacion.consultarCompetenciasPuesto(puestoId);
+        return servicioEvaluacion.consultarCompetenciasPuesto(puestoId);
     }
 
+    @Operation(summary = "Verificar candidatos", description = "Comprueba que los candidatos seleccionados no tengan cuestionarios activos o en proceso.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Candidatos habilitados para evaluar"),
+            @ApiResponse(responseCode = "409", description = "Uno o más candidatos ya tienen cuestionario abierto")
+    })
     @PostMapping(value = "/verificacion-candidatos", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> verificarCandidatos(@Valid @RequestBody CandidatosAEvaluarDTO datos) {
-        gestorEvaluacion.verificarCandidatos(datos.candidatoIds());
+        servicioEvaluacion.verificarCandidatos(datos.candidatoIds());
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Evaluar candidatos", description = "Genera la evaluación congelando el modelo del puesto y creando los cuestionarios con clave única.")
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_AUTH)
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Evaluación generada"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos"),
+            @ApiResponse(responseCode = "401", description = "Sesión de consultor requerida"),
+            @ApiResponse(responseCode = "404", description = "Puesto o candidatos no encontrados"),
+            @ApiResponse(responseCode = "409", description = "Candidatos con cuestionario abierto o puesto no evaluable")
+    })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EvaluacionResultadoDTO> evaluarCandidatos(
             @Valid @RequestBody EvaluacionDTO datos,
-            @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
-        EvaluacionResultadoDTO resultado = gestorEvaluacion.evaluarCandidatos(datos, consultorEnSesion(accessToken));
+            @Parameter(hidden = true) @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
+        EvaluacionResultadoDTO resultado = servicioEvaluacion.evaluarCandidatos(datos, consultorEnSesion(accessToken));
         URI location = URI.create("/api/evaluaciones/" + resultado.evaluacionId());
         return ResponseEntity.created(location).body(resultado);
     }
 
+    @Operation(summary = "Exportar claves en Excel", description = "Descarga una planilla .xls con las credenciales de acceso generadas para la evaluación.")
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_AUTH)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Archivo Excel generado",
+                    content = @Content(mediaType = "application/vnd.ms-excel",
+                            schema = @Schema(type = "string", format = "binary"))),
+            @ApiResponse(responseCode = "401", description = "Sesión de consultor requerida"),
+            @ApiResponse(responseCode = "404", description = "Evaluación no encontrada")
+    })
     @GetMapping(value = "/{evaluacionId}/claves", produces = {"application/vnd.ms-excel", MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<byte[]> exportarClaves(
             @PathVariable @Positive(message = "El ID de la evaluación debe ser positivo.") Long evaluacionId,
-            @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
+            @Parameter(hidden = true) @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
         consultorEnSesion(accessToken);
-        ArchivoDTO archivo = gestorEvaluacion.exportarClavesExcel(evaluacionId);
+        ArchivoDTO archivo = servicioEvaluacion.exportarClavesExcel(evaluacionId);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(archivo.tipoMime()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
@@ -110,16 +156,23 @@ public class EvaluacionController {
                 .body(archivo.contenido());
     }
 
+    @Operation(summary = "Emitir orden de mérito", description = "Calcula el ranking de candidatos evaluados clasificando entre quienes cumplen y no cumplen mínimos.")
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_AUTH)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Orden de mérito calculado"),
+            @ApiResponse(responseCode = "401", description = "Sesión de consultor requerida"),
+            @ApiResponse(responseCode = "404", description = "Evaluación no encontrada")
+    })
     @GetMapping("/{evaluacionId}/orden-merito")
     public OrdenMeritoDTO emitirOrdenMerito(
             @PathVariable @Positive(message = "El ID de la evaluación debe ser positivo.") Long evaluacionId,
-            @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
-        return gestorReportes.emitirOrdenMerito(evaluacionId, consultorEnSesion(accessToken));
+            @Parameter(hidden = true) @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
+        return servicioReportes.emitirOrdenMerito(evaluacionId, consultorEnSesion(accessToken));
     }
 
     private Long consultorEnSesion(String accessToken) {
         return emisorTokens.leerAccess(accessToken)
-                .filter(d -> GestorAutenticacion.ROL_CONSULTOR.equals(d.rol()))
+                .filter(d -> ServicioAutenticacion.ROL_CONSULTOR.equals(d.rol()))
                 .map(EmisorTokens.DatosAccess::sujetoId)
                 .orElseThrow(() -> new CredencialesInvalidasException("La sesión no es válida o venció"));
     }
