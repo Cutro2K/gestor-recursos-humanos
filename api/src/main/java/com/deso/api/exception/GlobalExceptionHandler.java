@@ -7,6 +7,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -125,6 +128,43 @@ public class GlobalExceptionHandler {
             errores
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDto);
+    }
+
+    // 1b. Validaciones de parámetros o métodos (@Validated en servicios) -> 400 Bad Request
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleConstraintViolation(
+            ConstraintViolationException ex, HttpServletRequest request) {
+        Map<String, String> errores = new HashMap<>();
+        if (ex.getConstraintViolations() != null) {
+            for (ConstraintViolation<?> violacion : ex.getConstraintViolations()) {
+                if (violacion == null) {
+                    continue;
+                }
+                String campo = "parametro";
+                if (violacion.getPropertyPath() != null) {
+                    for (Path.Node nodo : violacion.getPropertyPath()) {
+                        if (nodo.getName() != null && !nodo.getName().isBlank()) {
+                            campo = nodo.getName();
+                        }
+                    }
+                }
+                errores.put(campo, violacion.getMessage());
+            }
+        }
+        String mensaje = errores.isEmpty() && ex.getMessage() != null && !ex.getMessage().isBlank()
+                ? ex.getMessage()
+                : "Los datos enviados contienen errores en uno o más campos";
+        ErrorResponseDTO errorDto = new ErrorResponseDTO(
+                LocalDateTime.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                "Argumentos no validos",
+                mensaje,
+                request.getRequestURI(),
+                errores.isEmpty() ? null : errores
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(errorDto);
     }
 
     // 2. JSON mal formado o tipos incompatibles en el body -> 400 Bad Request

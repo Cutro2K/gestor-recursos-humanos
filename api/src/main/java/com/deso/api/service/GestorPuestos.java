@@ -9,8 +9,6 @@ import com.deso.api.exception.RecursoNoEncontradoException;
 import com.deso.api.model.entity.Competencia;
 import com.deso.api.model.entity.CompetenciaRequerida;
 import com.deso.api.model.entity.Puesto;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -27,11 +25,17 @@ import java.util.Set;
  */
 @Validated
 @Service
-public class GestorPuestos {
+public class GestorPuestos implements ServicioPuestos {
 
     private final PuestoDAO puestoDAO;
     private final CompetenciaDAO competenciaDAO;
 
+    /**
+     * Construye el gestor de puestos con sus DAOs inyectados por constructor.
+     *
+     * @param puestoDAO DAO de acceso a puestos.
+     * @param competenciaDAO DAO de acceso a competencias.
+     */
     public GestorPuestos(PuestoDAO puestoDAO, CompetenciaDAO competenciaDAO) {
         this.puestoDAO = puestoDAO;
         this.competenciaDAO = competenciaDAO;
@@ -47,8 +51,9 @@ public class GestorPuestos {
      * @throws RecursoNoEncontradoException Si una competencia no existe o está eliminada.
      * @throws RecursoDuplicadoException    Si el código y/o el nombre ya existen (informa ambos).
      */
+    @Override
     @Transactional
-    public PuestoDetalleDTO darDeAlta(@NotNull @Valid PuestoDetalleDTO datos) {
+    public PuestoDetalleDTO darDeAlta(PuestoDetalleDTO datos) {
         if (datos == null) {
             throw new IllegalArgumentException("Los datos del puesto no pueden ser nulos.");
         }
@@ -100,6 +105,7 @@ public class GestorPuestos {
     /**
      * Lista los puestos activos cuyo código, nombre y empresa contienen los textos indicados (CU 08).
      */
+    @Override
     @Transactional(readOnly = true)
     public List<PuestoDetalleDTO> buscar(String codigo, String nombre, String empresa) {
         return puestoDAO.buscar(codigo, nombre, empresa)
@@ -113,6 +119,7 @@ public class GestorPuestos {
      *
      * @throws RecursoNoEncontradoException Si el puesto no existe o está eliminado.
      */
+    @Override
     @Transactional(readOnly = true)
     public PuestoDetalleDTO buscarPorId(Long id) {
         if (id == null) {
