@@ -27,6 +27,12 @@ public class PlanillaXlsAdapter implements ExportadorPlanilla {
 
     static final String TIPO_MIME_XLS = "application/vnd.ms-excel";
 
+    /**
+     * Exporta la planilla tabular recibida a un archivo Excel 97-2003 ({@code .xls}).
+     *
+     * @param planilla estructura tabular con encabezado, columnas y filas.
+     * @return contenido binario del libro {@code .xls}.
+     */
     @Override
     public byte[] exportar(Planilla planilla) {
         try (Workbook libro = new HSSFWorkbook(); ByteArrayOutputStream salida = new ByteArrayOutputStream()) {

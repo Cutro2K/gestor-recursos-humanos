@@ -8,12 +8,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link SesionDAO} para administrar sesiones JWT rotables.
+ */
 @Repository
 @Transactional(readOnly = true)
 public class SesionPostgreSQLDAO implements SesionDAO {
 
     private final EntityManager entityManager;
 
+    /**
+     * Construye el DAO de sesiones con el {@link EntityManager} inyectado por constructor.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
     public SesionPostgreSQLDAO(EntityManager entityManager) {
         this.entityManager = entityManager;
     }
