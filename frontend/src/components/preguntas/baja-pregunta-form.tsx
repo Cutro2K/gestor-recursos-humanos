@@ -2,8 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Modal, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import {
+  Button,
+  Modal,
+  Spinner,
+  Stack,
+  Surface,
+  TextArea,
+  TextField,
+  useToast,
+} from "react-ui-lib";
 import { ApiError } from "@/service/api";
+import { Tabla } from "@/components/ui/tabla/tabla";
 import { obtenerCompetencia } from "@/service/competencias";
 import { obtenerFactorPorId } from "@/service/factores";
 import { eliminarPregunta, obtenerOpcionRespuesta, obtenerPregunta } from "@/service/preguntas";
@@ -13,9 +23,6 @@ const MENSAJE_CONFIRMAR_BAJA = "¿Está seguro que desea dar de baja esta pregun
 const MENSAJE_CONFIRMAR_CANCELAR =
   "¿Desea cancelar la operación y regresar a la pantalla anterior?";
 const MENSAJE_BAJA_EXITOSA = "La pregunta ha sido dada de baja exitosamente.";
-
-const campoSoloLecturaClass =
-  "rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-2 text-sm opacity-75";
 
 type DatosBaja = {
   competencia: string;
@@ -136,7 +143,7 @@ export function BajaPreguntaForm({ preguntaId }: { preguntaId: number }) {
 
   if (errorCarga || !datos) {
     return (
-      <Surface className="p-6">
+      <Surface bordered className="p-6">
         <Stack gap="md">
           <p className="text-sm text-red-600">{errorCarga ?? "No se pudo cargar la pregunta."}</p>
           <div>
@@ -151,7 +158,7 @@ export function BajaPreguntaForm({ preguntaId }: { preguntaId: number }) {
 
   return (
     <>
-      <Surface className="p-6">
+      <Surface bordered className="p-6">
         <Stack gap="md">
           {errorBaja && (
             <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -167,19 +174,14 @@ export function BajaPreguntaForm({ preguntaId }: { preguntaId: number }) {
           <TextField label="Nombre" value={datos.nombre} onChange={sinCambios} readOnly disabled />
           <TextField label="Enunciado" value={datos.enunciado} onChange={sinCambios} readOnly disabled />
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="descripcion" className="text-sm font-medium">
-              Descripción
-            </label>
-            <textarea
-              id="descripcion"
-              rows={3}
-              value={datos.descripcion}
-              readOnly
-              disabled
-              className={campoSoloLecturaClass}
-            />
-          </div>
+          <TextArea
+            label="Descripción"
+            rows={3}
+            value={datos.descripcion}
+            onChange={sinCambios}
+            readOnly
+            disabled
+          />
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <TextField
@@ -200,24 +202,22 @@ export function BajaPreguntaForm({ preguntaId }: { preguntaId: number }) {
 
           <div className="rounded-md border border-[var(--ui-border)] p-4">
             <h2 className="mb-3 text-sm font-semibold">Ponderación por ítem</h2>
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[var(--ui-border)]">
-                  <th className="px-2 py-2 font-medium">Orden</th>
-                  <th className="px-2 py-2 font-medium">Opción</th>
-                  <th className="px-2 py-2 font-medium">Puntaje</th>
-                </tr>
-              </thead>
-              <tbody>
-                {datos.items.map((item) => (
-                  <tr key={item.id} className="border-b border-[var(--ui-border)] last:border-b-0">
-                    <td className="px-2 py-2">{item.orden}</td>
-                    <td className="px-2 py-2">{item.descripcion}</td>
-                    <td className="px-2 py-2">{item.puntaje}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Tabla
+              filas={datos.items}
+              claveFila={(item) => item.id}
+              etiqueta="Ponderación por ítem"
+              columnas={[
+                { id: "orden", encabezado: "Orden", tipo: "numero", alinear: "inicio", celda: (item) => item.orden },
+                { id: "opcion", encabezado: "Opción", tipo: "principal", celda: (item) => item.descripcion },
+                {
+                  id: "puntaje",
+                  encabezado: "Puntaje",
+                  tipo: "numero",
+                  alinear: "inicio",
+                  celda: (item) => item.puntaje,
+                },
+              ]}
+            />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

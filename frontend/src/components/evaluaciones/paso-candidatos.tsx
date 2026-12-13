@@ -3,9 +3,10 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Modal, Spinner, Stack, Surface, TextField, useToast } from "react-ui-lib";
+import { Button, Modal, Stack, Surface, TextField, useToast } from "react-ui-lib";
 import { CriteriosBusqueda } from "@/components/ui/criterios-busqueda";
 import type { CriterioAplicado } from "@/components/ui/criterios-busqueda";
+import { Tabla, TablaCargando, TablaVacia } from "@/components/ui/tabla/tabla";
 import { useErrorFeedback } from "@/components/ui/use-error-feedback";
 import { ApiError } from "@/service/api";
 import { listarCandidatos } from "@/service/candidatos";
@@ -276,76 +277,79 @@ export function PasoCandidatos({ encabezado, aEvaluar, onCambiarAEvaluar, onSigu
         </div>
 
         {cargando && resultados.length === 0 ? (
-          <div className={styles.estado} role="status">
-            <Spinner size="sm" aria-hidden="true" />
-            <span>Buscando candidatos…</span>
-          </div>
+          <TablaCargando texto="Buscando candidatos…" />
         ) : resultados.length === 0 ? (
-          <p className={styles.vacio}>
-            {hayFiltros
-              ? "No se encontraron candidatos para los criterios ingresados."
-              : "Todavía no hay candidatos activos."}
-          </p>
+          <TablaVacia
+            icono="users"
+            titulo={hayFiltros ? "Sin coincidencias" : "Sin candidatos activos"}
+            descripcion={
+              hayFiltros
+                ? "No se encontraron candidatos para los criterios ingresados."
+                : "Todavía no hay candidatos activos."
+            }
+          />
         ) : (
-          <div
-            className={styles.tableScroll}
-            tabIndex={0}
-            aria-label="Resultados de la búsqueda"
-            data-cargando={cargando}
-            aria-busy={cargando}
-          >
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col" className={styles.colSel}>
+          <Tabla
+            className="mx-4"
+            alturaMaxima={340}
+            etiqueta="Resultados de la búsqueda"
+            filas={resultados}
+            claveFila={(candidato) => candidato.id}
+            cargando={cargando}
+            filaResaltada={(candidato) => seleccionResultados.has(candidato.id)}
+            columnas={[
+              {
+                id: "seleccion",
+                tipo: "seleccion",
+                encabezado: (
+                  <input
+                    type="checkbox"
+                    className={styles.checkbox}
+                    aria-label="Seleccionar todos los resultados"
+                    checked={todosResultadosSeleccionados}
+                    disabled={resultadosSeleccionables.length === 0}
+                    onChange={() =>
+                      setSeleccionResultados(
+                        todosResultadosSeleccionados
+                          ? new Set()
+                          : new Set(resultadosSeleccionables.map((c) => c.id)),
+                      )
+                    }
+                  />
+                ),
+                celda: (candidato) => {
+                  const agregado = idsAEvaluar.has(candidato.id);
+                  return (
                     <input
                       type="checkbox"
                       className={styles.checkbox}
-                      aria-label="Seleccionar todos los resultados"
-                      checked={todosResultadosSeleccionados}
-                      disabled={resultadosSeleccionables.length === 0}
-                      onChange={() =>
-                        setSeleccionResultados(
-                          todosResultadosSeleccionados
-                            ? new Set()
-                            : new Set(resultadosSeleccionables.map((c) => c.id)),
-                        )
-                      }
+                      aria-label={`Seleccionar a ${candidato.apellido}, ${candidato.nombre}`}
+                      checked={agregado || seleccionResultados.has(candidato.id)}
+                      disabled={agregado}
+                      onChange={() => setSeleccionResultados((actual) => alternar(actual, candidato.id))}
                     />
-                  </th>
-                  <th scope="col">Apellido</th>
-                  <th scope="col">Nombre</th>
-                  <th scope="col">N.º de candidato</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resultados.map((candidato) => {
-                  const agregado = idsAEvaluar.has(candidato.id);
-                  const seleccionado = seleccionResultados.has(candidato.id);
-                  return (
-                    <tr key={candidato.id} data-seleccionada={seleccionado}>
-                      <td>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          aria-label={`Seleccionar a ${candidato.apellido}, ${candidato.nombre}`}
-                          checked={agregado || seleccionado}
-                          disabled={agregado}
-                          onChange={() => setSeleccionResultados((actual) => alternar(actual, candidato.id))}
-                        />
-                      </td>
-                      <td>{candidato.apellido}</td>
-                      <td>
-                        {candidato.nombre}
-                        {agregado && <span className={`${styles.muted} ml-2`}>(ya agregado)</span>}
-                      </td>
-                      <td className="tabular-nums">{candidato.nroCandidato}</td>
-                    </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                },
+              },
+              { id: "apellido", encabezado: "Apellido", tipo: "principal", celda: (candidato) => candidato.apellido },
+              {
+                id: "nombre",
+                encabezado: "Nombre",
+                celda: (candidato) => (
+                  <>
+                    {candidato.nombre}
+                    {idsAEvaluar.has(candidato.id) && <span className={`${styles.muted} ml-2`}>(ya agregado)</span>}
+                  </>
+                ),
+              },
+              {
+                id: "nroCandidato",
+                encabezado: "N.º de candidato",
+                tipo: "codigo",
+                celda: (candidato) => candidato.nroCandidato,
+              },
+            ]}
+          />
         )}
 
         <div className={styles.accionesGrilla}>
@@ -383,45 +387,45 @@ export function PasoCandidatos({ encabezado, aEvaluar, onCambiarAEvaluar, onSigu
         </div>
 
         {aEvaluar.length === 0 ? (
-          <p className={styles.vacio}>
-            Seleccioná candidatos en los resultados de la búsqueda y presioná Agregar.
-          </p>
+          <TablaVacia
+            icono="users"
+            titulo="Sin candidatos a evaluar"
+            descripcion="Seleccioná candidatos en los resultados de la búsqueda y presioná Agregar."
+          />
         ) : (
-          <div className={styles.tableScroll} tabIndex={0} aria-label="Candidatos a evaluar">
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col" className={styles.colSel}>
-                    <span className="sr-only">Seleccionar</span>
-                  </th>
-                  <th scope="col">Apellido</th>
-                  <th scope="col">Nombre</th>
-                  <th scope="col">N.º de candidato</th>
-                </tr>
-              </thead>
-              <tbody>
-                {aEvaluar.map((candidato) => {
-                  const seleccionado = seleccionAEvaluar.has(candidato.id);
-                  return (
-                    <tr key={candidato.id} data-seleccionada={seleccionado}>
-                      <td>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          aria-label={`Seleccionar a ${candidato.apellido}, ${candidato.nombre} para quitar`}
-                          checked={seleccionado}
-                          onChange={() => setSeleccionAEvaluar((actual) => alternar(actual, candidato.id))}
-                        />
-                      </td>
-                      <td>{candidato.apellido}</td>
-                      <td>{candidato.nombre}</td>
-                      <td className="tabular-nums">{candidato.nroCandidato}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <Tabla
+            className="mx-4"
+            alturaMaxima={340}
+            etiqueta="Candidatos a evaluar"
+            filas={aEvaluar}
+            claveFila={(candidato) => candidato.id}
+            filaResaltada={(candidato) => seleccionAEvaluar.has(candidato.id)}
+            columnas={[
+              {
+                id: "seleccion",
+                tipo: "seleccion",
+                encabezado: "Seleccionar",
+                encabezadoOculto: true,
+                celda: (candidato) => (
+                  <input
+                    type="checkbox"
+                    className={styles.checkbox}
+                    aria-label={`Seleccionar a ${candidato.apellido}, ${candidato.nombre} para quitar`}
+                    checked={seleccionAEvaluar.has(candidato.id)}
+                    onChange={() => setSeleccionAEvaluar((actual) => alternar(actual, candidato.id))}
+                  />
+                ),
+              },
+              { id: "apellido", encabezado: "Apellido", tipo: "principal", celda: (candidato) => candidato.apellido },
+              { id: "nombre", encabezado: "Nombre", celda: (candidato) => candidato.nombre },
+              {
+                id: "nroCandidato",
+                encabezado: "N.º de candidato",
+                tipo: "codigo",
+                celda: (candidato) => candidato.nroCandidato,
+              },
+            ]}
+          />
         )}
 
         <div className={styles.accionesGrilla}>

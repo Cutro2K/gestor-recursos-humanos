@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Stack, Tabs, TextField, useToast } from "react-ui-lib";
+import { Button, Select, Stack, Tabs, TextField, useToast } from "react-ui-lib";
 import { Icon } from "@/components/ui/icon";
 import { loginCandidato, loginConsultor, tiposDocumento } from "@/service/auth";
 import type { TipoDocumento } from "@/service/auth";
@@ -109,29 +109,16 @@ export function LoginForm({ onSuccess }: { onSuccess: (rol: string) => void }) {
     <Stack gap="md" className="pt-4">
       {/* Tipo y número en una fila: el grupo queda casi tan alto como el de consultor. */}
       <div className="grid grid-cols-[6.5rem_1fr] items-start gap-3">
-        {/* La biblioteca no tiene Select: se usan sus clases de campo para que coincida. */}
-        <fieldset className={`ui-text-field-outline ${styles.outline}`}>
-          <legend className="ui-text-field-legend">
-            <label htmlFor="tipoDocumento">Tipo</label>
-          </legend>
-          <div className="flex items-center">
-            <select
-              id="tipoDocumento"
-              name="tipoDocumento"
-              value={tipoDocumento}
-              onChange={(event) => {
-                setTipoDocumento(event.target.value as TipoDocumento);
-                setErrores((actuales) => ({ ...actuales, nroDocumento: undefined }));
-              }}
-              className={styles.select}
-            >
-              {tiposDocumento.map((tipo) => (
-                <option key={tipo}>{tipo}</option>
-              ))}
-            </select>
-            <Icon name="chevron" width={16} height={16} className={styles.chevron} />
-          </div>
-        </fieldset>
+        <Select
+          label="Tipo"
+          name="tipoDocumento"
+          value={tipoDocumento}
+          onChange={(valor) => {
+            setTipoDocumento(valor as TipoDocumento);
+            setErrores((actuales) => ({ ...actuales, nroDocumento: undefined }));
+          }}
+          options={tiposDocumento.map((tipo) => ({ value: tipo, label: tipo }))}
+        />
         <TextField
           label="Número de documento"
           name="nroDocumento"
