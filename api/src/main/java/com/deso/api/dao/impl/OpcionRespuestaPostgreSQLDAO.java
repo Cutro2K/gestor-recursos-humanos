@@ -10,14 +10,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link OpcionRespuestaDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class OpcionRespuestaPostgreSQLDAO implements OpcionRespuestaDAO {
+public class OpcionRespuestaPostgreSQLDAO extends AbstractJpaDAO<OpcionRespuesta, Long> implements OpcionRespuestaDAO {
 
-    private final EntityManager entityManager;
-
+    /**
+     * Construye el DAO de opciones de respuesta con el {@link EntityManager} inyectado por constructor.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
     public OpcionRespuestaPostgreSQLDAO(EntityManager entityManager) {
-        this.entityManager = entityManager;
+        super(entityManager, OpcionRespuesta.class, OpcionRespuesta::getId);
     }
 
     @Override
@@ -94,17 +100,6 @@ public class OpcionRespuestaPostgreSQLDAO implements OpcionRespuestaDAO {
                 .setParameter("id", id)
                 .getSingleResult();
         return count > 0;
-    }
-
-    @Override
-    @Transactional
-    public OpcionRespuesta guardar(OpcionRespuesta opcionRespuesta) {
-        if (opcionRespuesta.getId() == null) {
-            entityManager.persist(opcionRespuesta);
-            return opcionRespuesta;
-        } else {
-            return entityManager.merge(opcionRespuesta);
-        }
     }
 
     @Override

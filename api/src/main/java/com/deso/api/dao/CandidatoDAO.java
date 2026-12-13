@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Contrato de acceso a candidatos independiente del mecanismo de persistencia. */
-public interface CandidatoDAO {
+public interface CandidatoDAO extends GenericDAO<Candidato, Long> {
 
 	/** Página de candidatos activos ordenada por ID, con filtros y cursor opcionales. */
 	public List<Candidato> listarActivos(

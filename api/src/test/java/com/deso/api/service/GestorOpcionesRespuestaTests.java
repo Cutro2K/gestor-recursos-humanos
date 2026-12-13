@@ -635,6 +635,13 @@ class GestorOpcionesRespuestaTests {
         private long seq = 1;
 
         @Override
+        public Optional<RegistroAuditoria> buscarPorId(Long id) {
+            return store.stream()
+                    .filter(registro -> id != null && id.equals(registro.getId()))
+                    .findFirst();
+        }
+
+        @Override
         public RegistroAuditoria guardar(RegistroAuditoria registro) {
             if (registro.getId() == null) {
                 registro.setId(seq++);

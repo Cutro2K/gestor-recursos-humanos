@@ -6,24 +6,19 @@ import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link AuditoriaDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class AuditoriaPostgreSQLDAO implements AuditoriaDAO {
+public class AuditoriaPostgreSQLDAO extends AbstractJpaDAO<RegistroAuditoria, Long> implements AuditoriaDAO {
 
-    private final EntityManager entityManager;
-
+    /**
+     * Construye el DAO de auditoría con el {@link EntityManager} inyectado por constructor.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
     public AuditoriaPostgreSQLDAO(EntityManager entityManager) {
-        this.entityManager = entityManager;
-    }
-
-    @Override
-    @Transactional
-    public RegistroAuditoria guardar(RegistroAuditoria registro) {
-        if (registro.getId() == null) {
-            entityManager.persist(registro);
-            return registro;
-        } else {
-            return entityManager.merge(registro);
-        }
+        super(entityManager, RegistroAuditoria.class, RegistroAuditoria::getId);
     }
 }
