@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
-import { Button, RadioButton, Spinner, Stack, Surface, TextField } from "react-ui-lib";
+import { Button, Stack, Surface, TextField } from "react-ui-lib";
 import { CriteriosBusqueda } from "../ui/criterios-busqueda";
 import type { CriterioAplicado } from "../ui/criterios-busqueda";
 import { PageHeader } from "../ui/page-header";
-import { Icon } from "../ui/icon";
+import { Tabla, TablaCargando, TablaVacia } from "../ui/tabla/tabla";
 import { useErrorFeedback } from "../ui/use-error-feedback";
 import { AltaOpcionRespuestaModal } from "./alta-opcion-respuesta-modal";
 import { EliminarOpcionRespuestaModal } from "./eliminar-opcion-respuesta-modal";
@@ -128,11 +128,6 @@ export function OpcionesRespuestaPanel() {
     };
   }, [consulta, recargar, reportError, clearError]);
 
-  function alternarSeleccion(id: number | null | undefined) {
-    if (typeof id !== "number") return;
-    setSelectedId((prev) => (prev === id ? null : id));
-  }
-
   function aplicar(nuevos: FiltrosOpcionesRespuesta) {
     setCargando(true);
     setError(false);
@@ -221,72 +216,31 @@ export function OpcionesRespuestaPanel() {
         </div>
 
         {cargando && opciones.length === 0 ? (
-          <div className={styles.status} role="status">
-            <Spinner size="sm" aria-hidden="true" />
-            <span>Cargando opciones de respuesta…</span>
-          </div>
+          <TablaCargando texto="Cargando opciones de respuesta…" />
         ) : opciones.length ? (
           <>
-            <div
-              className={`${styles.tableScroll} mx-4 mb-4`}
-              tabIndex={0}
-              aria-label="Listado de opciones de respuesta"
-              data-cargando={cargando}
-              aria-busy={cargando}
-            >
-              <table className={styles.table}>
-                <caption className="sr-only">Opciones de respuesta disponibles.</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className={styles.radioCell}>
-                      <span className="sr-only">Seleccionar</span>
-                    </th>
-                    {["Nombre", "Descripción"].map((titulo) => (
-                      <th key={titulo} scope="col">
-                        {titulo}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {opciones.map((opcion) => {
-                    const estaSeleccionada = selectedId === opcion.id;
-
-                    return (
-                      <tr
-                        key={opcion.id}
-                        className={`${styles.selectableRow} ${
-                          estaSeleccionada ? styles.selectedRow : ""
-                        }`}
-                        onClick={() => alternarSeleccion(opcion.id)}
-                      >
-                        <td
-                          className={styles.radioCell}
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <RadioButton
-                            label={<span className="sr-only">Seleccionar {opcion.nombre}</span>}
-                            value={String(opcion.id)}
-                            checked={estaSeleccionada}
-                            onCheckedChange={() => {
-                              if (!estaSeleccionada) alternarSeleccion(opcion.id);
-                            }}
-                            onClick={() => {
-                              if (estaSeleccionada) alternarSeleccion(opcion.id);
-                            }}
-                            size="sm"
-                          />
-                        </td>
-                        <td>
-                          <span className={styles.opcionName}>{opcion.nombre}</span>
-                        </td>
-                        <td className={styles.opcionDescripcion}>{opcion.descripcion || "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <Tabla
+              className="mx-4 mb-4"
+              etiqueta="Listado de opciones de respuesta"
+              descripcion="Opciones de respuesta disponibles."
+              filas={opciones}
+              claveFila={(opcion) => opcion.id}
+              cargando={cargando}
+              seleccion={{
+                seleccionada: selectedId,
+                onSeleccionar: (clave) => setSelectedId(typeof clave === "number" ? clave : null),
+                etiqueta: (opcion) => `Seleccionar ${opcion.nombre}`,
+              }}
+              columnas={[
+                { id: "nombre", encabezado: "Nombre", tipo: "principal", celda: (opcion) => opcion.nombre },
+                {
+                  id: "descripcion",
+                  encabezado: "Descripción",
+                  tipo: "largo",
+                  celda: (opcion) => opcion.descripcion || "—",
+                },
+              ]}
+            />
 
             {siguienteOffset !== null && !cargando && (
               <div className="flex justify-center pb-4">
@@ -357,18 +311,14 @@ export function OpcionesRespuestaPanel() {
           </>
         ) : (
           !error && (
-            <div className={styles.empty}>
-              <span className={styles.iconBox}>
-                <Icon name="list" width="26" height="26" />
-              </span>
-              <h3 className="text-lg font-semibold">
-                {hayFiltros ? "Sin coincidencias" : "Todavía no hay opciones de respuesta"}
-              </h3>
-              <p className={`${styles.muted} max-w-lg`}>
-                {hayFiltros
+            <TablaVacia
+              titulo={hayFiltros ? "Sin coincidencias" : "Todavía no hay opciones de respuesta"}
+              descripcion={
+                hayFiltros
                   ? "No se encontraron resultados para los criterios ingresados."
-                  : "Aún no se registraron opciones de respuesta activas en el catálogo."}
-              </p>
+                  : "Aún no se registraron opciones de respuesta activas en el catálogo."
+              }
+            >
               {hayFiltros ? (
                 <Button type="button" variant="secondary" onClick={limpiar}>
                   Limpiar filtros
@@ -376,7 +326,7 @@ export function OpcionesRespuestaPanel() {
               ) : (
                 <AltaOpcionRespuestaModal onCreada={recargar} />
               )}
-            </div>
+            </TablaVacia>
           )
         )}
       </Surface>
