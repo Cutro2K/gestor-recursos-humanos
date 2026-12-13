@@ -8,14 +8,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link ConsultorDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class ConsultorPostgreSQLDAO implements ConsultorDAO {
+public class ConsultorPostgreSQLDAO extends AbstractJpaDAO<Consultor, Long> implements ConsultorDAO {
 
-    private final EntityManager entityManager;
-    
+    /**
+     * Construye el DAO de consultores con el {@link EntityManager} inyectado por constructor.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
     public ConsultorPostgreSQLDAO(EntityManager entityManager) {
-        this.entityManager = entityManager;
+        super(entityManager, Consultor.class, Consultor::getId);
     }
 
     @Override
@@ -24,23 +30,12 @@ public class ConsultorPostgreSQLDAO implements ConsultorDAO {
             return Optional.empty();
         }
 
-        return entityManager.createQuery("""
+        return buscarUnico(entityManager.createQuery("""
                 SELECT c FROM Consultor c
                 WHERE c.username = :username
                   AND c.activo = true
                 """, Consultor.class)
-                .setParameter("username", username.strip())
-                .getResultList()
-                .stream()
-                .findFirst();
-    }
-
-    @Override
-    public Optional<Consultor> buscarPorId(Long id) {
-        if (id == null) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(entityManager.find(Consultor.class, id));
+                .setParameter("username", username.strip()));
     }
 
     @Override
@@ -49,25 +44,11 @@ public class ConsultorPostgreSQLDAO implements ConsultorDAO {
             return Optional.empty();
         }
 
-        return entityManager.createQuery("""
+        return buscarUnico(entityManager.createQuery("""
                 SELECT c FROM Consultor c
                 WHERE lower(c.email) = lower(:email)
                   AND c.activo = true
                 """, Consultor.class)
-                .setParameter("email", email.strip())
-                .getResultList()
-                .stream()
-                .findFirst();
-    }
-
-    @Override
-    @Transactional
-    public Consultor guardar(Consultor consultor) {
-        if (consultor.getId() == null) {
-            entityManager.persist(consultor);
-            return consultor;
-        } else {
-            return entityManager.merge(consultor);
-        }
+                .setParameter("email", email.strip()));
     }
 }

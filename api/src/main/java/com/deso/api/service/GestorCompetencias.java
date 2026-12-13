@@ -7,8 +7,6 @@ import com.deso.api.exception.RecursoDuplicadoException;
 import com.deso.api.exception.RecursoNoEncontradoException;
 import com.deso.api.model.entity.Competencia;
 import com.deso.api.model.enums.TipoCompetencia;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -23,10 +21,15 @@ import java.util.Objects;
  */
 @Validated
 @Service
-public class GestorCompetencias {
+public class GestorCompetencias implements ServicioCompetencias {
 
     private final CompetenciaDAO competenciaDAO;
 
+    /**
+     * Construye el gestor de competencias con su DAO inyectado por constructor.
+     *
+     * @param competenciaDAO DAO de acceso a competencias.
+     */
     public GestorCompetencias(CompetenciaDAO competenciaDAO) {
         this.competenciaDAO = competenciaDAO;
     }
@@ -39,8 +42,9 @@ public class GestorCompetencias {
      * @return DTO de la competencia persistida con su ID generado.
      * @throws RecursoDuplicadoException Si ya existe una competencia con el mismo código o nombre.
      */
+    @Override
     @Transactional
-    public CompetenciaDTO darDeAlta(@NotNull @Valid CompetenciaDTO datos) {
+    public CompetenciaDTO darDeAlta(CompetenciaDTO datos) {
         if (datos == null) {
             throw new IllegalArgumentException("Los datos de la competencia no pueden ser nulos.");
         }
@@ -74,6 +78,7 @@ public class GestorCompetencias {
     /**
      * Lista competencias activas con filtros opcionales de nombre, código y tipo.
      */
+    @Override
     @Transactional(readOnly = true)
     public List<CompetenciaDTO> listar(String nombre, String codigo, TipoCompetencia tipo) {
         return competenciaDAO.listarActivas(nombre, codigo, tipo)
@@ -85,6 +90,7 @@ public class GestorCompetencias {
     /**
      * Totales del catálogo de competencias activas, independientes de los filtros del listado.
      */
+    @Override
     @Transactional(readOnly = true)
     public TotalesCompetenciasDTO obtenerTotales() {
         Map<TipoCompetencia, Long> porTipo = competenciaDAO.contarActivasPorTipo();
@@ -96,6 +102,7 @@ public class GestorCompetencias {
     /**
      * Obtiene una competencia por su identificador primario.
      */
+    @Override
     @Transactional(readOnly = true)
     public CompetenciaDTO buscarPorId(Long id) {
         if (id == null) {

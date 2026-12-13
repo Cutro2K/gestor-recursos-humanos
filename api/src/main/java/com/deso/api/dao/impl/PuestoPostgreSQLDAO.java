@@ -11,14 +11,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link PuestoDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class PuestoPostgreSQLDAO implements PuestoDAO {
+public class PuestoPostgreSQLDAO extends AbstractJpaDAO<Puesto, Long> implements PuestoDAO {
 
-    private final EntityManager entityManager;
-
+    /**
+     * Construye el DAO de puestos con sincronización inmediata tras guardar.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
     public PuestoPostgreSQLDAO(EntityManager entityManager) {
-        this.entityManager = entityManager;
+        super(entityManager, Puesto.class, Puesto::getId, true);
     }
 
     @Override
@@ -85,19 +91,6 @@ public class PuestoPostgreSQLDAO implements PuestoDAO {
     @Override
     public boolean existePorNombre(String nombre) {
         return existePorCampo("nombre", nombre);
-    }
-
-    @Override
-    @Transactional
-    public Puesto guardar(Puesto puesto) {
-        if (puesto.getId() == null) {
-            entityManager.persist(puesto);
-            entityManager.flush();
-            return puesto;
-        }
-        Puesto mergeado = entityManager.merge(puesto);
-        entityManager.flush();
-        return mergeado;
     }
 
     // Cuenta también los eliminados: el UNIQUE de la tabla no los excluye.

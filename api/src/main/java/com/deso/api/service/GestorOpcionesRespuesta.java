@@ -28,9 +28,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Gestor del dominio de opciones de respuesta (CU 24, CU 29, CU 30 y CU 31).
+ */
 @Service
 @Transactional(readOnly = true)
-public class GestorOpcionesRespuesta {
+public class GestorOpcionesRespuesta implements ServicioOpcionesRespuesta {
 
     private static final int OFFSET_ORDEN_TEMPORAL = 1_000_000;
     private static final String ACCION_BAJA = "BAJA";
@@ -40,6 +43,13 @@ public class GestorOpcionesRespuesta {
     private final ConsultorDAO consultorDAO;
     private final AuditoriaDAO auditoriaDAO;
 
+    /**
+     * Construye el gestor de opciones de respuesta con sus dependencias inyectadas por constructor.
+     *
+     * @param opcionRespuestaDAO DAO de opciones de respuesta.
+     * @param consultorDAO DAO de consultores.
+     * @param auditoriaDAO DAO de auditoría.
+     */
     public GestorOpcionesRespuesta(
             OpcionRespuestaDAO opcionRespuestaDAO,
             ConsultorDAO consultorDAO,
@@ -49,6 +59,14 @@ public class GestorOpcionesRespuesta {
         this.auditoriaDAO = auditoriaDAO;
     }
 
+    /**
+     * Registra una nueva opción de respuesta con sus ítems ordenados (CU 29).
+     *
+     * @param datos DTO de la opción de respuesta.
+     * @return opción de respuesta persistida.
+     * @throws RecursoDuplicadoException si ya existe una opción activa con el mismo nombre.
+     */
+    @Override
     @Transactional
     public OpcionRespuestaDTO darDeAlta(OpcionRespuestaDTO datos) {
         validarItems(datos.getItems());
@@ -81,6 +99,13 @@ public class GestorOpcionesRespuesta {
         return mapearADTO(guardada);
     }
 
+    /**
+     * Actualiza descripción e ítems existentes de una opción de respuesta activa (CU 30).
+     *
+     * @param datos DTO con los nuevos valores e ítems.
+     * @return opción de respuesta actualizada.
+     */
+    @Override
     @Transactional
     public OpcionRespuestaDTO actualizar(OpcionRespuestaDTO datos) {
         validarItems(datos.getItems());
@@ -126,6 +151,13 @@ public class GestorOpcionesRespuesta {
         return mapearADTO(guardada);
     }
 
+    /**
+     * Da de baja lógica una opción de respuesta sin preguntas activas asociadas y registra auditoría (CU 31).
+     *
+     * @param id identificador de la opción de respuesta.
+     * @param consultorId identificador del consultor que ejecuta la baja.
+     */
+    @Override
     @Transactional
     public void eliminarLogicamente(Long id, Long consultorId) {
         Consultor consultor = consultorDAO.buscarPorId(consultorId)
@@ -156,10 +188,20 @@ public class GestorOpcionesRespuesta {
      * Indica si la opción de respuesta activa tiene preguntas activas asociadas (CU 31, paso 2):
      * la interfaz lo consulta antes de pedir la confirmación de la baja.
      */
+    @Override
     public boolean estaEnUso(Long id) {
         return opcionRespuestaDAO.estaEnUso(obtenerActivaPorId(id).getId());
     }
 
+    /**
+     * Busca opciones de respuesta activas filtrando opcionalmente por nombre (CU 24).
+     *
+     * @param nombre filtro parcial de nombre.
+     * @param offset desplazamiento inicial.
+     * @param cantidad límite de resultados.
+     * @return lista paginada de opciones de respuesta.
+     */
+    @Override
     public List<ListadoOpcionRespuestaDTO> buscarPorNombre(String nombre, Integer offset, Integer cantidad) {
         return opcionRespuestaDAO.buscarActivasPorNombre(nombre, offset, cantidad)
                 .stream()
@@ -167,6 +209,13 @@ public class GestorOpcionesRespuesta {
                 .toList();
     }
 
+    /**
+     * Obtiene el detalle completo de una opción de respuesta activa por su identificador.
+     *
+     * @param id identificador de la opción de respuesta.
+     * @return DTO completo con ítems ordenados.
+     */
+    @Override
     public OpcionRespuestaDTO buscarPorId(Long id) {
         return mapearADTO(obtenerActivaPorId(id));
     }

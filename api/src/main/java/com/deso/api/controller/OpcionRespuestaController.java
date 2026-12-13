@@ -1,12 +1,19 @@
 package com.deso.api.controller;
 
+import com.deso.api.config.OpenApiConfig;
 import com.deso.api.dto.ListadoOpcionRespuestaDTO;
 import com.deso.api.dto.OpcionRespuestaDTO;
 import com.deso.api.dto.UsoOpcionRespuestaDTO;
 import com.deso.api.exception.CredencialesInvalidasException;
 import com.deso.api.security.EmisorTokens;
-import com.deso.api.service.GestorAutenticacion;
-import com.deso.api.service.GestorOpcionesRespuesta;
+import com.deso.api.service.ServicioAutenticacion;
+import com.deso.api.service.ServicioOpcionesRespuesta;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -41,26 +48,35 @@ import java.util.List;
  */
 @RestController
 @RequestMapping(value = "/api/opciones-respuesta", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "Opciones de Respuesta", description = "Gestión, alta, modificación y baja de opciones de respuesta e ítems (CU 24, CU 29, CU 30 y CU 31).")
 public class OpcionRespuestaController {
 
-    private final GestorOpcionesRespuesta gestorOpcionesRespuesta;
+    private final ServicioOpcionesRespuesta servicioOpcionesRespuesta;
     private final EmisorTokens emisorTokens;
 
     public OpcionRespuestaController(
-            GestorOpcionesRespuesta gestorOpcionesRespuesta,
+            ServicioOpcionesRespuesta servicioOpcionesRespuesta,
             EmisorTokens emisorTokens) {
-        this.gestorOpcionesRespuesta = gestorOpcionesRespuesta;
+        this.servicioOpcionesRespuesta = servicioOpcionesRespuesta;
         this.emisorTokens = emisorTokens;
     }
 
+    @Operation(summary = "Dar de alta opción de respuesta", description = "Crea una nueva opción de respuesta con sus ítems ordenados.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Opción de respuesta creada"),
+            @ApiResponse(responseCode = "400", description = "Datos o ítems inválidos"),
+            @ApiResponse(responseCode = "409", description = "Nombre duplicado")
+    })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OpcionRespuestaDTO> darDeAlta(
             @Valid @RequestBody OpcionRespuestaDTO request) {
-        OpcionRespuestaDTO creada = gestorOpcionesRespuesta.darDeAlta(request);
+        OpcionRespuestaDTO creada = servicioOpcionesRespuesta.darDeAlta(request);
         URI location = URI.create("/api/opciones-respuesta/" + creada.getId());
         return ResponseEntity.created(location).body(creada);
     }
 
+    @Operation(summary = "Buscar opciones de respuesta", description = "Lista opciones de respuesta activas filtrando por nombre de forma paginada.")
+    @ApiResponse(responseCode = "200", description = "Listado de opciones de respuesta")
     @GetMapping
     public List<ListadoOpcionRespuestaDTO> buscarPorNombre(
             @RequestParam(required = false)
@@ -73,38 +89,62 @@ public class OpcionRespuestaController {
             @Min(value = 1, message = "La cantidad mínima es 1.")
             @Max(value = 100, message = "La cantidad máxima es 100.")
             Integer cantidad) {
-        return gestorOpcionesRespuesta.buscarPorNombre(nombre, offset, cantidad);
+        return servicioOpcionesRespuesta.buscarPorNombre(nombre, offset, cantidad);
     }
 
+    @Operation(summary = "Obtener opción de respuesta por ID", description = "Devuelve el detalle de una opción de respuesta activa junto con sus ítems ordenados.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Opción de respuesta encontrada"),
+            @ApiResponse(responseCode = "404", description = "Opción de respuesta no encontrada")
+    })
     @GetMapping("/{id}")
     public OpcionRespuestaDTO obtenerPorId(
             @PathVariable @Positive(message = "El ID de la opción de respuesta debe ser positivo.") Long id) {
-        return gestorOpcionesRespuesta.buscarPorId(id);
+        return servicioOpcionesRespuesta.buscarPorId(id);
     }
 
+    @Operation(summary = "Consultar si la opción está en uso", description = "Indica si la opción de respuesta tiene preguntas activas asociadas.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Estado de uso consultado"),
+            @ApiResponse(responseCode = "404", description = "Opción de respuesta no encontrada")
+    })
     @GetMapping("/{id}/uso")
     public UsoOpcionRespuestaDTO consultarUso(
             @PathVariable @Positive(message = "El ID de la opción de respuesta debe ser positivo.") Long id) {
-        return new UsoOpcionRespuestaDTO(gestorOpcionesRespuesta.estaEnUso(id));
+        return new UsoOpcionRespuestaDTO(servicioOpcionesRespuesta.estaEnUso(id));
     }
 
+    @Operation(summary = "Modificar opción de respuesta", description = "Actualiza la descripción y el orden/texto de los ítems existentes de la opción.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Opción de respuesta actualizada"),
+            @ApiResponse(responseCode = "400", description = "Datos o ítems inválidos"),
+            @ApiResponse(responseCode = "404", description = "Opción de respuesta no encontrada")
+    })
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OpcionRespuestaDTO> modificar(
             @PathVariable @Positive(message = "El ID de la opción de respuesta debe ser positivo.") Long id,
             @Valid @RequestBody OpcionRespuestaDTO request) {
         request.setId(id);
-        OpcionRespuestaDTO actualizada = gestorOpcionesRespuesta.actualizar(request);
+        OpcionRespuestaDTO actualizada = servicioOpcionesRespuesta.actualizar(request);
         return ResponseEntity.ok(actualizada);
     }
 
+    @Operation(summary = "Eliminar opción de respuesta", description = "Da de baja lógica la opción de respuesta si no está en uso y registra auditoría.")
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_AUTH)
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Opción eliminada lógicamente"),
+            @ApiResponse(responseCode = "401", description = "Sesión de consultor requerida"),
+            @ApiResponse(responseCode = "404", description = "Opción de respuesta no encontrada"),
+            @ApiResponse(responseCode = "409", description = "La opción está en uso por preguntas activas")
+    })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable @Positive(message = "El ID de la opción de respuesta debe ser positivo.") Long id,
-            @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
+            @Parameter(hidden = true) @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
         EmisorTokens.DatosAccess datos = emisorTokens.leerAccess(accessToken)
-                .filter(d -> GestorAutenticacion.ROL_CONSULTOR.equals(d.rol()))
+                .filter(d -> ServicioAutenticacion.ROL_CONSULTOR.equals(d.rol()))
                 .orElseThrow(() -> new CredencialesInvalidasException("La sesión no es válida o venció"));
-        gestorOpcionesRespuesta.eliminarLogicamente(id, datos.sujetoId());
+        servicioOpcionesRespuesta.eliminarLogicamente(id, datos.sujetoId());
         return ResponseEntity.noContent().build();
     }
 }

@@ -11,24 +11,21 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link PreguntaDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class PreguntaPostgreSQLDAO implements PreguntaDAO {
+public class PreguntaPostgreSQLDAO extends AbstractJpaDAO<Pregunta, Long> implements PreguntaDAO {
 
-    private final EntityManager entityManager;
-
+    /**
+     * Construye el DAO de preguntas con sincronización inmediata tras guardar.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
     public PreguntaPostgreSQLDAO(EntityManager entityManager) {
-        this.entityManager = entityManager;
-    }
-
-    @Override
-    public Optional<Pregunta> buscarPorId(Long id) {
-        if (id == null) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(entityManager.find(Pregunta.class, id));
+        super(entityManager, Pregunta.class, Pregunta::getId, true);
     }
 
     @Override
@@ -91,19 +88,6 @@ public class PreguntaPostgreSQLDAO implements PreguntaDAO {
                 .setFirstResult(primerResultado)
                 .setMaxResults(maxResultados)
                 .getResultList();
-    }
-
-    @Override
-    @Transactional
-    public Pregunta guardar(Pregunta pregunta) {
-        if (pregunta.getId() == null) {
-            entityManager.persist(pregunta);
-            entityManager.flush();
-            return pregunta;
-        }
-        Pregunta mergeada = entityManager.merge(pregunta);
-        entityManager.flush();
-        return mergeada;
     }
 
     @Override

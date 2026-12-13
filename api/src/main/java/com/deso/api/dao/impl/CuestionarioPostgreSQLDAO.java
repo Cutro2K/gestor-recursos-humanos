@@ -12,14 +12,20 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link CuestionarioDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class CuestionarioPostgreSQLDAO implements CuestionarioDAO {
+public class CuestionarioPostgreSQLDAO extends AbstractJpaDAO<Cuestionario, Long> implements CuestionarioDAO {
 
-    private final EntityManager entityManager;
-
+    /**
+     * Construye el DAO de cuestionarios con el {@link EntityManager} inyectado por constructor.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
     public CuestionarioPostgreSQLDAO(EntityManager entityManager) {
-        this.entityManager = entityManager;
+        super(entityManager, Cuestionario.class, Cuestionario::getId);
     }
 
     @Override
@@ -28,15 +34,12 @@ public class CuestionarioPostgreSQLDAO implements CuestionarioDAO {
             return Optional.empty();
         }
 
-        return entityManager.createQuery("""
+        return buscarUnico(entityManager.createQuery("""
                 SELECT c FROM Cuestionario c
                 JOIN FETCH c.candidato
                 WHERE c.claveIngreso = :claveIngreso
                 """, Cuestionario.class)
-                .setParameter("claveIngreso", claveIngreso.strip())
-                .getResultList()
-                .stream()
-                .findFirst();
+                .setParameter("claveIngreso", claveIngreso.strip()));
     }
 
     @Override
@@ -45,17 +48,14 @@ public class CuestionarioPostgreSQLDAO implements CuestionarioDAO {
             return Optional.empty();
         }
 
-        return entityManager.createQuery("""
+        return buscarUnico(entityManager.createQuery("""
                 SELECT c FROM Cuestionario c
                 WHERE c.candidato.id = :candidatoId
                   AND c.estado IN (:activo, :enProceso)
                 """, Cuestionario.class)
                 .setParameter("candidatoId", candidatoId)
                 .setParameter("activo", EstadoCuestionario.ACTIVO)
-                .setParameter("enProceso", EstadoCuestionario.EN_PROCESO)
-                .getResultList()
-                .stream()
-                .findFirst();
+                .setParameter("enProceso", EstadoCuestionario.EN_PROCESO));
     }
 
     @Override
@@ -75,14 +75,6 @@ public class CuestionarioPostgreSQLDAO implements CuestionarioDAO {
                 .setParameter("activo", EstadoCuestionario.ACTIVO)
                 .setParameter("enProceso", EstadoCuestionario.EN_PROCESO)
                 .getResultList();
-    }
-
-    @Override
-    public Optional<Cuestionario> buscarPorId(Long id) {
-        if (id == null) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(entityManager.find(Cuestionario.class, id));
     }
 
     @Override
@@ -132,16 +124,5 @@ public class CuestionarioPostgreSQLDAO implements CuestionarioDAO {
                 .setParameter("activo", EstadoCuestionario.ACTIVO)
                 .setParameter("enProceso", EstadoCuestionario.EN_PROCESO)
                 .executeUpdate();
-    }
-
-    @Override
-    @Transactional
-    public Cuestionario guardar(Cuestionario cuestionario) {
-        if (cuestionario.getId() == null) {
-            entityManager.persist(cuestionario);
-            return cuestionario;
-        } else {
-            return entityManager.merge(cuestionario);
-        }
     }
 }

@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @Transactional(readOnly = true)
-public class GestorCuestionario {
+public class GestorCuestionario implements ServicioCuestionario {
 
     static final String MENSAJE_COMPLETADO = "El Cuestionario ha sido completado con éxito.";
 
@@ -79,6 +79,7 @@ public class GestorCuestionario {
     }
 
     /** Paso 1: estado e instrucciones. Si venció un plazo guarda el nuevo estado y lo avisa. */
+    @Override
     @Transactional
     public CuestionarioDTO obtenerActivo(Long cuestionarioId) {
         Cuestionario cuestionario = buscar(cuestionarioId);
@@ -90,6 +91,7 @@ public class GestorCuestionario {
      * ({@link Factor#PREGUNTAS_POR_FACTOR} al azar por factor, mezcladas y agrupadas en bloques),
      * registra el inicio y pasa a EN_PROCESO. Si ya estaba EN_PROCESO (flujo 1.C) no vuelve a sortear.
      */
+    @Override
     @Transactional(noRollbackFor = ReglaNegocioException.class)
     public CuestionarioDTO iniciarCuestionario(Long cuestionarioId) {
         LocalDateTime ahora = ahora();
@@ -111,6 +113,7 @@ public class GestorCuestionario {
     }
 
     /** Paso 4: bloque del wizard que todavía no fue respondido. */
+    @Override
     @Transactional(noRollbackFor = ReglaNegocioException.class)
     public BloqueCuestionarioDTO obtenerBloqueActual(Long cuestionarioId) {
         Cuestionario cuestionario = buscar(cuestionarioId);
@@ -134,6 +137,7 @@ public class GestorCuestionario {
      * Pasos 5 a 8: valida que estén respondidas todas las preguntas del bloque (flujo 6.A), lo
      * guarda y, si era el último, finaliza. Si falta alguna respuesta no se modifica nada.
      */
+    @Override
     @Transactional(noRollbackFor = ReglaNegocioException.class)
     public CuestionarioDTO guardarBloque(Long cuestionarioId, BloqueRespondidoDTO datos) {
         LocalDateTime ahora = ahora();
@@ -194,6 +198,7 @@ public class GestorCuestionario {
      * {@link #guardarBloque} ya finaliza al guardar el último bloque; este método cubre al
      * cliente que lo pide aparte.
      */
+    @Override
     @Transactional(noRollbackFor = ReglaNegocioException.class)
     public CuestionarioDTO finalizarCuestionario(Long cuestionarioId) {
         LocalDateTime ahora = ahora();

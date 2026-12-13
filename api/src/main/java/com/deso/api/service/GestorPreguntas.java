@@ -40,7 +40,7 @@ import java.util.Map;
  */
 @Service
 @Transactional(readOnly = true)
-public class GestorPreguntas {
+public class GestorPreguntas implements ServicioPreguntas {
 
     /** CU 21 (TP1, pág. 9): "La sumatoria de puntajes no es exactamente 10". */
     static final BigDecimal SUMA_PONDERACIONES = BigDecimal.TEN;
@@ -73,6 +73,7 @@ public class GestorPreguntas {
      * CU 21. Los textos solo se recortan (la especificación no pide mayúsculas). El estado
      * (Activa/Inactiva, TP1 CU021) se toma de {@code activa}; si no llega, la pregunta nace activa.
      */
+    @Override
     @Transactional
     public PreguntaDTO darDeAlta(PreguntaDTO datos) {
         if (datos.getFactorId() == null) {
@@ -107,6 +108,19 @@ public class GestorPreguntas {
         return mapearAPreguntaDTO(preguntaDAO.guardar(nueva));
     }
 
+    /**
+     * Lista preguntas no eliminadas aplicando filtros dinámicos y paginación (CU 20).
+     *
+     * @param competenciaId filtro opcional por competencia.
+     * @param factorId filtro opcional por factor.
+     * @param nombre filtro parcial por nombre.
+     * @param enunciado filtro parcial por enunciado.
+     * @param activa filtro opcional por estado activo.
+     * @param offset desplazamiento inicial.
+     * @param cantidad límite de resultados.
+     * @return lista paginada de preguntas.
+     */
+    @Override
     public List<ListadoPreguntaDTO> buscarConFiltros(
             Long competenciaId,
             Long factorId,
@@ -123,6 +137,7 @@ public class GestorPreguntas {
     }
 
     /** Detalle de una pregunta no eliminada, con sus ponderaciones ordenadas por el orden del ítem. */
+    @Override
     public PreguntaDTO buscarPorId(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("El ID de la pregunta no puede ser nulo.");
@@ -135,6 +150,7 @@ public class GestorPreguntas {
      * Los textos solo se recortan, igual que en el alta. El estado (Activa/Inactiva) se aplica si
      * llega {@code activa}; si es {@code null}, se conserva el actual.
      */
+    @Override
     @Transactional
     public PreguntaDTO actualizar(PreguntaDTO datos) {
         Pregunta existente = obtenerActivaPorId(datos.getId());
@@ -166,6 +182,7 @@ public class GestorPreguntas {
     }
 
     /** CU 23: baja lógica (deja de sortearse en cuestionarios futuros) y registro de auditoría. */
+    @Override
     @Transactional
     public void eliminarLogicamente(Long id, Long consultorId) {
         Consultor consultor = consultorDAO.buscarPorId(consultorId)

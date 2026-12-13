@@ -267,11 +267,29 @@ curl -b cookies.txt http://localhost:8080/api/evaluaciones
 El contrato de los endpoints de candidatos y ejemplos con `curl` están en
 [api/docs/cu06-csv.md](api/docs/cu06-csv.md#endpoints-http).
 
+### Documentación interactiva con Swagger UI
+
+La API genera su documentación OpenAPI 3 automáticamente con `springdoc-openapi` (dependencia en `api/pom.xml`, configuración en [`OpenApiConfig`](api/src/main/java/com/deso/api/config/OpenApiConfig.java)). No hay que instalar nada aparte: con el backend en ejecución (`./mvnw spring-boot:run`) se puede abrir:
+
+| Qué | URL |
+| :--- | :--- |
+| **Swagger UI** (documentación navegable y para probar los endpoints) | `http://localhost:8080/swagger-ui/index.html` |
+| **Especificación OpenAPI en JSON** (para importar en Postman, Insomnia, etc.) | `http://localhost:8080/v3/api-docs` |
+
+En Swagger UI los endpoints aparecen agrupados por controlador. Cada uno muestra los parámetros, el cuerpo que espera, las respuestas posibles y, para los errores `4xx` y `5xx`, el formato común de `ErrorResponseDTO`.
+
+**Cómo probar un endpoint desde Swagger UI:**
+
+1. Desplegar el endpoint y presionar **Try it out**.
+2. Completar los parámetros o el cuerpo JSON y presionar **Execute**. Abajo aparecen la respuesta, el código HTTP y el comando `curl` equivalente.
+
+**Endpoints que necesitan sesión** (los marcados con el candado, que usan el esquema `cookieAuth`): primero hay que iniciar sesión desde la misma Swagger UI. Con **Try it out** en `POST /api/auth/consultor` y el cuerpo `{"usuario": "ADMIN", "contrasena": "admin123"}` (o en `POST /api/auth/candidato` para los de `/api/cuestionarios`), el navegador guarda la cookie `access_token` y la manda sola en las llamadas siguientes, porque Swagger UI y la API están en el mismo origen (`localhost:8080`). El botón **Authorize** no hace falta: la cookie es `HttpOnly` y el navegador la gestiona.
+
 ---
 
 ## 5. Requisitos propuestos
 
-Cómo cumple el sistema los requisitos técnicos del enunciado sobre patrones de diseño y cobertura de tests.
+Cómo cumple el sistema los requisitos técnicos del enunciado sobre patrones de diseño, cobertura de tests y documentación del código.
 
 ### 5.1. Patrones de diseño (Requisito 7)
 
@@ -341,6 +359,14 @@ El requisito pide tres archivos, pero la mayoría de los servicios también lo s
 Corrida del 12/12/2026 sobre la rama `develop` (con los tests de #35), ejecutando solo los tests unitarios de servicio: **214 tests en 14 clases, 0 fallos, 0 errores**.
 
 ![Reporte de JaCoCo del paquete com.deso.api.service](api/docs/cobertura/jacoco-servicios.png)
+
+### 5.3. Javadoc, diseño SOLID y genéricos (PBI-18)
+
+* **Principios SOLID (Inversión de Dependencias):** Todos los controladores dependen por constructor de interfaces de servicio (`Servicio*` en `com.deso.api.service`), y los servicios dependen por constructor de interfaces DAO (`*DAO` en `com.deso.api.dao`).
+* **Java Moderno y Genéricos:** [`GenericDAO<T, ID>`](api/src/main/java/com/deso/api/dao/GenericDAO.java) y [`AbstractJpaDAO<T, ID>`](api/src/main/java/com/deso/api/dao/impl/AbstractJpaDAO.java) centralizan el acceso genérico sobre JPA con `Optional<T>`, interfaces funcionales (`Function`, `Predicate`, `Supplier`) y `java.time` (`LocalDateTime`, `Duration`, `Instant`).
+* **Javadoc:** Las capas `service` y `dao` (interfaces e implementaciones) están documentadas con comentarios `/** ... */`.
+
+La documentación de los endpoints con Swagger está en la [sección 4](#documentación-interactiva-con-swagger-ui).
 
 ---
 

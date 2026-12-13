@@ -8,6 +8,12 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Parámetros operativos de los cuestionarios (CU 25, CU 26 y CU 32),
  * leídos de {@code cuestionario.*} en application.properties.
+ *
+ * @param instrucciones texto inicial mostrado al candidato antes de comenzar.
+ * @param cantidadMaximaAccesos número máximo de ingresos permitidos por cuestionario.
+ * @param minutosMaximosActivo minutos de vigencia en estado {@code ACTIVO} antes de vencer.
+ * @param minutosMaximosResolucion minutos máximos para completar el cuestionario una vez iniciado.
+ * @param preguntasPorBloque cantidad de preguntas incluidas en cada bloque del cuestionario.
  */
 @Validated
 @ConfigurationProperties("cuestionario")

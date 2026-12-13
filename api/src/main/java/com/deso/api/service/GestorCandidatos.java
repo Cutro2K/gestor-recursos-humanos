@@ -42,8 +42,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+/**
+ * Gestor del dominio de candidatos: listado paginado e importación/previsualización desde CSV (CU 06 y CU 25).
+ */
 @Service
-public class GestorCandidatos {
+public class GestorCandidatos implements ServicioCandidatos {
 
 	private static final List<String> COLUMNAS = List.of(
 			"Nro candidato", "Apellido", "Nombre", "Nro documento", "Tipo documento",
@@ -62,11 +65,28 @@ public class GestorCandidatos {
 	private final Validator validator;
 	private final CandidatoDAO candidatoDAO;
 
+	/**
+	 * Construye el gestor de candidatos con el validador Jakarta y el DAO de candidatos.
+	 *
+	 * @param validator validador de Bean Validation para filas importadas.
+	 * @param candidatoDAO DAO de acceso a candidatos.
+	 */
 	public GestorCandidatos(Validator validator, CandidatoDAO candidatoDAO) {
 		this.validator = validator;
 		this.candidatoDAO = candidatoDAO;
 	}
 
+	/**
+	 * Lista candidatos activos paginados por cursor con filtros opcionales (CU 25).
+	 *
+	 * @param apellido filtro parcial por apellido.
+	 * @param nombre filtro parcial por nombre.
+	 * @param nroCandidato filtro exacto por número de candidato.
+	 * @param cursor identificador de cursor para paginación.
+	 * @param limite cantidad máxima de resultados por página.
+	 * @return página de candidatos activos y siguiente cursor.
+	 */
+	@Override
 	@Transactional(readOnly = true)
 	public ListadoCandidatosDTO listarCandidatos(
 			String apellido, String nombre, Long nroCandidato, Long cursor, int limite) {
@@ -87,6 +107,7 @@ public class GestorCandidatos {
 	}
 
 	/** Clasifica por nroCandidato sin persistir ni modificar entidades administradas por JPA. */
+	@Override
 	@Transactional(readOnly = true)
 	public PrevisualizacionCandidatosDTO previsualizarCSV(InputStream archivo) throws IOException {
 		return prepararImportacion(archivo).previsualizacion();
@@ -96,6 +117,7 @@ public class GestorCandidatos {
 	 * Relee el CSV y consulta nuevamente la BD al confirmar. Guarda solo filas válidas e informa
 	 * las rechazadas. Un fallo de persistencia revierte todo el lote válido de esta confirmación.
 	 */
+	@Override
 	@Transactional(rollbackFor = IOException.class)
 	public ResultadoImportacionCandidatosDTO importarCSV(InputStream archivo) throws IOException {
 		PlanImportacion plan = prepararImportacion(archivo);

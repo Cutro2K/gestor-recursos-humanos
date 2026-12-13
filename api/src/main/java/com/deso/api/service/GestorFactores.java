@@ -14,18 +14,37 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Gestor del dominio de factores de evaluación (CU 16 a CU 19).
+ */
 @Service
 @Transactional(readOnly = true)
-public class GestorFactores {
+public class GestorFactores implements ServicioFactores {
 
     private final FactorDAO factorDAO;
     private final CompetenciaDAO competenciaDAO;
 
+    /**
+     * Construye el gestor de factores con sus DAOs inyectados por constructor.
+     *
+     * @param factorDAO DAO de factores.
+     * @param competenciaDAO DAO de competencias.
+     */
     public GestorFactores(FactorDAO factorDAO, CompetenciaDAO competenciaDAO) {
         this.factorDAO = factorDAO;
         this.competenciaDAO = competenciaDAO;
     }
 
+    /**
+     * Da de alta un nuevo factor asociado a una competencia activa (CU 17).
+     *
+     * @param datos datos del factor a registrar.
+     * @return DTO del factor persistido.
+     * @throws RecursoNoEncontradoException si la competencia padre no existe.
+     * @throws RecursoActualmenteEliminadoException si la competencia padre está eliminada.
+     * @throws RecursoDuplicadoException si ya existe el código, nombre u orden en la competencia.
+     */
+    @Override
     @Transactional
     public FactorDTO darDeAlta(
         FactorDTO datos
@@ -65,6 +84,14 @@ public class GestorFactores {
         return mapearAFactorDTO(guardado);
     }
 
+    /**
+     * Realiza la baja lógica de un factor activo (CU 19).
+     *
+     * @param id identificador del factor.
+     * @throws RecursoNoEncontradoException si el factor no existe.
+     * @throws RecursoActualmenteEliminadoException si el factor ya fue dado de baja.
+     */
+    @Override
     @Transactional 
     public void eliminarLogicamente(
         Long id
@@ -77,6 +104,13 @@ public class GestorFactores {
         factorDAO.eliminarLogicamente(id);
     }
 
+    /**
+     * Modifica los datos editables de un factor existente verificando unicidad de nombre y orden (CU 18).
+     *
+     * @param newFactor DTO con los nuevos datos del factor.
+     * @return DTO del factor actualizado.
+     */
+    @Override
     @Transactional 
     public FactorDTO actualizar(FactorDTO newFactor) {
         Factor factor = factorDAO.buscarPorId(newFactor.getId())
@@ -121,6 +155,16 @@ public class GestorFactores {
         return guardado;
     }
 
+    /**
+     * Busca factores activos filtrando por nombre de competencia y/o nombre de factor (CU 16).
+     *
+     * @param nombreCompetencia filtro parcial por nombre de competencia.
+     * @param nombreFactor filtro parcial por nombre de factor.
+     * @param offset desplazamiento inicial.
+     * @param cantidad cantidad máxima de resultados.
+     * @return lista paginada de factores.
+     */
+    @Override
     public List<ListadoGestorFactoresDTO> buscarPorNombres(
             String nombreCompetencia, 
             String nombreFactor, 
@@ -133,6 +177,13 @@ public class GestorFactores {
                 .toList();
     }
 
+    /**
+     * Lista los factores activos de una competencia ordenados por {@code orden}.
+     *
+     * @param competenciaId identificador de la competencia.
+     * @return lista de factores activos de la competencia.
+     */
+    @Override
     public List<FactorDTO> listarPorCompetencia(
         Long competenciaId
     ) {
@@ -149,6 +200,13 @@ public class GestorFactores {
                 .toList();
     }
 
+    /**
+     * Obtiene el detalle de un factor activo por su identificador.
+     *
+     * @param id identificador del factor.
+     * @return DTO del factor encontrado.
+     */
+    @Override
     public FactorDTO buscarPorId(
         Long id
     ) {

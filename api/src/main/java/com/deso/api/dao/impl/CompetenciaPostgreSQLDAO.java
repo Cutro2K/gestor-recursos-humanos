@@ -13,14 +13,20 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Implementación JPA/PostgreSQL de {@link CompetenciaDAO}.
+ */
 @Repository
 @Transactional(readOnly = true)
-public class CompetenciaPostgreSQLDAO implements CompetenciaDAO {
+public class CompetenciaPostgreSQLDAO extends AbstractJpaDAO<Competencia, Long> implements CompetenciaDAO {
 
-    private final EntityManager entityManager;
-
+    /**
+     * Construye el DAO de competencias con sincronización inmediata tras guardar.
+     *
+     * @param entityManager gestor de entidades JPA.
+     */
     public CompetenciaPostgreSQLDAO(EntityManager entityManager) {
-        this.entityManager = entityManager;
+        super(entityManager, Competencia.class, Competencia::getId, true);
     }
 
     @Override
@@ -94,20 +100,6 @@ public class CompetenciaPostgreSQLDAO implements CompetenciaDAO {
                 .getResultList()
                 .forEach(fila -> totales.put((TipoCompetencia) fila[0], (Long) fila[1]));
         return totales;
-    }
-
-    @Override
-    @Transactional
-    public Competencia guardar(Competencia competencia) {
-        if (competencia.getId() == null) {
-            entityManager.persist(competencia);
-            entityManager.flush();
-            return competencia;
-        } else {
-            Competencia mergeada = entityManager.merge(competencia);
-            entityManager.flush();
-            return mergeada;
-        }
     }
 
     private String patronDeBusqueda(String valor) {
