@@ -1,0 +1,90 @@
+/* Application placement only. ReactUILib owns component appearance. */
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 100dvh;
+  padding: 16px;
+}
+
+.navigation {
+  display: none;
+}
+
+.navigationOpen {
+  display: block;
+  height: min(65dvh, 38rem);
+}
+
+/* En móvil la navegación es un panel desplegable: ocupa todo el ancho y no se contrae. */
+@media (max-width: 1023px) {
+  .navigation :global(.ui-sidebar) {
+    width: 100% !important;
+  }
+
+  .navigation :global(.ui-sidebar-toggle) {
+    display: none;
+  }
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    display: grid;
+    /* auto: la columna sigue el ancho que anima Sidebar (260px o 76px compacta). */
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .navigation {
+    display: block;
+    position: sticky;
+    top: 16px;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    height: calc(100dvh - 32px);
+  }
+
+  .header {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .content {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .footer {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
+@media print {
+  .shell {
+    display: block;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .navigation,
+  .header,
+  .footer {
+    display: none !important;
+  }
+
+  .content {
+    max-width: none;
+    margin: 0;
+  }
+}

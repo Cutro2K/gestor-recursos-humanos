@@ -1,26 +1,38 @@
 @import "tailwindcss";
 
+/*
+ * Escala tipográfica común de las secciones (los módulos CSS usan estas variables). Coincide con
+ * Tailwind y con ReactUILib: etiquetas y mensajes de campo de la librería miden 0.875rem.
+ * - xs: insignias, chips, encabezados de tabla, contadores y rótulos chicos.
+ * - sm: texto secundario, ayudas, etiquetas, errores de campo y celdas de tabla.
+ * - md: títulos de tarjeta o sección y valores destacados.
+ * - cifra: números grandes de los resúmenes.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --texto-xs: 0.75rem;
+  --texto-sm: 0.875rem;
+  --texto-md: 1rem;
+  --texto-cifra: 1.75rem;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), Arial, sans-serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+html:has([data-ui-theme="dark"] > [data-app-shell]) {
+  color-scheme: dark;
+}
+
+/*
+ * Los botones de react-ui-lib animan su tamaño (layout "size"), pero su texto e íconos animan la
+ * posición por separado (layout "position"). Si el botón se mueve porque cambió la altura del
+ * contenido de arriba, el botón salta y el texto viaja desde el lugar viejo, así que se veía fuera
+ * del botón. Sin ese desplazamiento propio, el contenido queda siempre fijo dentro del botón.
+ */
+.ui-button > * {
+  transform: none !important;
 }

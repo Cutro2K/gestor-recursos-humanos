@@ -7,6 +7,10 @@ frontend/out/
 api/target/
 api/build/
 api/.gradle/
+api/keys/
+
+# Logs del backend
+api/logs/
 
 # IDEs y SO
 .idea/
@@ -14,3 +18,12 @@ api/.gradle/
 .vscode/
 .DS_Store
 .env*
+
+# Local agent instructions
+/frontend/AGENTS.md
+/.scratch/
+/GLOSSARY.md
+/docs/
+
+# Notas locales de aprendizaje (VibeWise)
+.vibe-wise/

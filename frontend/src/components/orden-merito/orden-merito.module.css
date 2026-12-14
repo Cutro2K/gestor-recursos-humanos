@@ -1,0 +1,281 @@
+.theme {
+  --om-ok: #047857;
+  --om-ok-bg: #ecfdf5;
+  --om-ok-border: #a7f3d0;
+  --om-fail: #b32931;
+  --om-fail-bg: #fef2f2;
+  --om-fail-border: #fecaca;
+}
+
+:global([data-ui-theme="dark"]) .theme {
+  --om-ok: #6ee7b7;
+  --om-ok-bg: #064e3b33;
+  --om-ok-border: #065f46;
+  --om-fail: #fca5a5;
+  --om-fail-bg: #7f1d1d33;
+  --om-fail-border: #991b1b;
+}
+
+.selectorRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 340px;
+  max-width: 640px;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* En los formularios de búsqueda y filtros, los botones van en su propia fila, a la derecha. */
+.selectorRow > .acciones {
+  flex-basis: 100%;
+  justify-content: flex-end;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.summaryCard {
+  padding: 16px 20px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-surface);
+}
+
+.summaryLabel {
+  display: block;
+  color: var(--ui-muted);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.summaryNumber {
+  display: block;
+  font-size: var(--texto-cifra);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryOk {
+  color: var(--om-ok);
+}
+
+.summaryFail {
+  color: var(--om-fail);
+}
+
+.metaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.metaItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metaLabel {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ui-muted);
+}
+
+.metaValue {
+  font-size: var(--texto-md);
+  font-weight: 600;
+}
+
+.chipsCompetencias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.chipCompetencia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-muted) 6%, var(--ui-surface));
+  font-size: var(--texto-xs);
+}
+
+.encabezadoGrilla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px 20px 12px;
+}
+
+.sectionCount {
+  font-size: var(--texto-xs);
+  color: var(--ui-muted);
+}
+
+.posicion {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast, #fff);
+  font-weight: 700;
+  font-size: var(--texto-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+td.puntaje {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 44px 24px;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ui-muted) 10%, var(--ui-surface));
+  color: var(--ui-muted);
+}
+
+.campoCorto {
+  flex: 0 1 200px;
+}
+
+.resultadosBusqueda {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.vacioBusqueda {
+  color: var(--ui-muted);
+  font-size: var(--texto-sm);
+}
+
+/* Tabla de detalle por competencia, dentro de la fila expandida del ranking. */
+.tablaDetalle {
+  max-width: 640px;
+  background: var(--ui-surface);
+}
+
+.diferencia {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.diferencia[data-signo="positivo"] {
+  color: var(--om-ok);
+}
+
+.diferencia[data-signo="negativo"] {
+  color: var(--om-fail);
+}
+
+.soloImpresion {
+  display: none;
+}
+
+.reporteTitulo {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.reporteNota {
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--ui-muted);
+}
+
+.reporteGrupo {
+  margin-top: 20px;
+}
+
+.reporteGrupoTitulo {
+  font-size: var(--texto-md);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+@media print {
+  .noPrint {
+    display: none !important;
+  }
+
+  .soloImpresion {
+    display: block;
+  }
+
+  .reporteGrupoTitulo {
+    break-after: avoid;
+  }
+
+  .summaryCard {
+    break-inside: avoid;
+  }
+
+  /* Tablas del reporte (componente Tabla): encabezado repetido por página y filas sin cortar. */
+  .tablaReporte table {
+    font-size: 0.75rem;
+  }
+
+  .tablaReporte table thead {
+    display: table-header-group;
+  }
+
+  .tablaReporte table th,
+  .tablaReporte table td {
+    padding: 8px 10px;
+  }
+
+  .tablaReporte table td {
+    white-space: normal;
+  }
+
+  .tablaReporte table tr {
+    break-inside: avoid;
+  }
+}

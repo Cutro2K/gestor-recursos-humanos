@@ -1,0 +1,108 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.seccionTitulo {
+  font-size: var(--texto-md);
+  font-weight: 600;
+}
+
+.seccionAyuda {
+  color: var(--ui-muted);
+  font-size: var(--texto-sm);
+  line-height: 1.5;
+}
+
+.camposGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+}
+
+.campoAncho {
+  grid-column: 1 / -1;
+}
+
+.fieldError {
+  color: var(--ui-danger, #b32931);
+  font-size: var(--texto-sm);
+}
+
+.agregarFila {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.grillaAcciones {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.grillaBotones {
+  display: flex;
+  gap: 8px;
+}
+
+.checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ui-accent);
+  cursor: pointer;
+}
+
+.grillaVacia {
+  padding: 28px 16px;
+  border: 1px dashed var(--ui-border);
+  border-radius: 12px;
+  color: var(--ui-muted);
+  font-size: var(--texto-sm);
+  text-align: center;
+}
+
+.grillaVacia[data-error="true"] {
+  border-color: var(--ui-danger, #b32931);
+}
+
+.pie {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.muted {
+  color: var(--ui-muted);
+  font-size: var(--texto-sm);
+}
+
+.competenciasLista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-surface));
+  font-size: var(--texto-xs);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .camposGrid,
+  .agregarFila {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,112 @@
+.theme {
+  --opcion-accent: var(--ui-accent);
+}
+
+.muted {
+  color: var(--ui-muted);
+  font-size: var(--texto-sm);
+  line-height: 1.6;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 160px;
+  color: var(--ui-muted);
+}
+
+/* Recorta la barra mientras su altura se anima; el padding va adentro para que llegue a 0. */
+.selectionBarClip {
+  overflow: hidden;
+  border-bottom-left-radius: calc(var(--radius-2xl, 1rem) - 1px);
+  border-bottom-right-radius: calc(var(--radius-2xl, 1rem) - 1px);
+}
+
+.selectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.selectionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--ui-border);
+  background: color-mix(in srgb, var(--ui-accent) 4%, var(--ui-surface));
+}
+
+.fieldError {
+  margin: 0;
+  color: var(--ui-danger, #b32931);
+  font-size: var(--texto-sm);
+  line-height: 1.45;
+}
+
+.itemsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-muted) 3%, var(--ui-surface));
+}
+
+.itemsHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.itemsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.itemRow,
+.itemRowFixed {
+  display: grid;
+  align-items: start;
+  gap: 10px;
+}
+
+.itemRow {
+  grid-template-columns: 108px minmax(0, 1fr) auto;
+}
+
+.itemRowFixed {
+  grid-template-columns: 108px minmax(0, 1fr);
+}
+
+.itemOrderCol,
+.itemDescCol {
+  min-width: 0;
+}
+
+.itemRemoveCol {
+  padding-top: 8px;
+}
+
+@media (max-width: 560px) {
+  .itemRow,
+  .itemRowFixed {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .itemRemoveCol {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 0;
+  }
+}

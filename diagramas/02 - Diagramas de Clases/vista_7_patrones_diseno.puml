@@ -1,0 +1,105 @@
+@startuml
+!pragma layout smetana
+title Vista 7 - Patrones de diseño (además de DAO)
+
+top to bottom direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam classBackgroundColor<<gestor>> #DDEEFF
+skinparam classBorderColor<<gestor>> #4078C0
+skinparam classBackgroundColor<<entidad>> #FFF4D6
+skinparam classBorderColor<<entidad>> #B08A2E
+skinparam classBackgroundColor<<patron>> #F3E5F5
+skinparam classBorderColor<<patron>> #8E44AD
+
+package "State - ciclo de vida del cuestionario" {
+  class Cuestionario <<entidad>> {
+    -estado: EstadoCuestionario
+    +cambiarEstado(nuevoEstado, ahora): void
+    +estaAbierto(): boolean
+    +estadoEfectivo(ahora): EstadoCuestionario
+    +aplicarVencimiento(ahora): Optional<EstadoCuestionario>
+  }
+  enum EstadoCuestionario <<patron>> {
+    ACTIVO
+    EN_PROCESO
+    COMPLETO
+    INCOMPLETO
+    SIN_CONTESTAR
+    --
+    +estaAbierto(): boolean
+    +permiteTransicionA(destino): boolean
+    +estadoPorVencimiento(cuestionario, ahora): Optional<EstadoCuestionario>
+  }
+  note right of EstadoCuestionario
+    Cada constante es un estado concreto:
+    ACTIVO y EN_PROCESO redefinen los métodos
+    (abierto, transiciones, vencimiento);
+    COMPLETO, INCOMPLETO y SIN_CONTESTAR son finales.
+  end note
+  Cuestionario o--> "1" EstadoCuestionario : estado actual
+}
+
+package "Strategy - cálculo de puntajes" {
+  class GestorCuestionario <<gestor>> {
+    -estrategiaPuntaje: EstrategiaPuntaje
+    +iniciarCuestionario(id): CuestionarioDTO
+    +guardarBloque(id, datos): CuestionarioDTO
+    +finalizarCuestionario(id): CuestionarioDTO
+  }
+  interface EstrategiaPuntaje <<patron>> {
+    +calcular(cuestionario: Cuestionario): void
+  }
+  class PuntajePromedio <<patron>> {
+    +calcular(cuestionario: Cuestionario): void
+  }
+  GestorCuestionario o--> EstrategiaPuntaje
+  EstrategiaPuntaje <|.. PuntajePromedio
+}
+
+package "Builder - armado del cuestionario" {
+  class CuestionarioBuilder <<patron>> {
+    +{static} para(cuestionario): CuestionarioBuilder
+    +conModelo(modelo: ModeloEvaluacion): CuestionarioBuilder
+    +preguntasPorFactor(cantidad: int): CuestionarioBuilder
+    +preguntasPorBloque(cantidad: int): CuestionarioBuilder
+    +sorteandoCon(random: Random): CuestionarioBuilder
+    +construir(): Cuestionario
+  }
+  GestorCuestionario ..> CuestionarioBuilder : usa
+}
+
+package "Adapter - exportación de claves" {
+  class GestorEvaluacion <<gestor>> {
+    -exportadorPlanilla: ExportadorPlanilla
+    +exportarClavesExcel(evaluacionId): ArchivoDTO
+  }
+  interface ExportadorPlanilla <<patron>> {
+    +exportar(planilla: Planilla): byte[]
+    +tipoMime(): String
+  }
+  class PlanillaXlsAdapter <<patron>> {
+    +exportar(planilla: Planilla): byte[]
+    +tipoMime(): String
+  }
+  class Planilla <<record>> {
+    +nombreHoja: String
+    +datos: List<Dato>
+    +columnas: List<String>
+    +filas: List<List<String>>
+  }
+  class HSSFWorkbook <<Apache POI>>
+  GestorEvaluacion o--> ExportadorPlanilla
+  GestorEvaluacion ..> Planilla : arma
+  ExportadorPlanilla <|.. PlanillaXlsAdapter
+  PlanillaXlsAdapter ..> HSSFWorkbook : adapta
+}
+
+GestorCuestionario ..> Cuestionario
+CuestionarioBuilder ..> Cuestionario : agrega bloques
+PuntajePromedio ..> Cuestionario : registra resultados
+@enduml
