@@ -320,6 +320,14 @@ public class GlobalExceptionHandler {
         return respuestaError(HttpStatus.NOT_FOUND, "Recurso actualmente eliminado", ex.getMessage(), request);
     }
 
+    // 9 bis. Modelo de lenguaje no disponible (generación de preguntas con IA) -> 503 Service Unavailable
+    @ExceptionHandler(GeneracionIaNoDisponibleException.class)
+    public ResponseEntity<ErrorResponseDTO> handleGeneracionIaNoDisponible(
+            GeneracionIaNoDisponibleException ex, HttpServletRequest request) {
+        log.warn("Generación con IA no disponible en {}: {}", request.getRequestURI(), ex.getMessage(), ex.getCause());
+        return respuestaError(HttpStatus.SERVICE_UNAVAILABLE, "Generación con IA no disponible", ex.getMessage(), request);
+    }
+
     // 10. Argumentos o parámetros inválidos -> 400 Bad Request
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponseDTO> handleIllegalArgument(

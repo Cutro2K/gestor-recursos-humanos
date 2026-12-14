@@ -130,6 +130,27 @@ export function crearPregunta(datos: NuevaPreguntaPayload) {
   return apiRequest<PreguntaDetalle>("/preguntas", { method: "POST", json: datos });
 }
 
+/** Borrador que devuelve la generación con IA: tiene la forma de la pregunta, pero sin ID. */
+export type BorradorPregunta = Omit<PreguntaDetalle, "id"> & { id: null };
+
+/**
+ * CU 21, [GENERAR CON IA]: redacta con un modelo local el nombre, enunciado, descripción y
+ * ponderaciones de una pregunta. No guarda nada. Endpoint: POST /api/preguntas/borrador
+ */
+export async function generarBorradorPregunta(
+  factorId: number,
+  opcionRespuestaId: number,
+  signal?: AbortSignal,
+): Promise<BorradorPregunta> {
+  const borrador = await apiRequest<BorradorPregunta>("/preguntas/borrador", {
+    method: "POST",
+    json: { factorId, opcionRespuestaId },
+    signal,
+  });
+  if (!borrador) throw new Error("El servidor no devolvió el borrador de la pregunta.");
+  return borrador;
+}
+
 /** CU 22. Endpoint: PUT /api/preguntas/{id} */
 export function modificarPregunta(id: number, datos: ModificarPreguntaPayload) {
   return apiRequest<PreguntaDetalle>(`/preguntas/${id}`, { method: "PUT", json: datos });

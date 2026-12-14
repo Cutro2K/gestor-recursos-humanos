@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Modal, Select, Spinner, Stack, TextArea, TextField, useToast } from "react-ui-lib";
+import { IconoIa } from "@/components/ui/icono-ia";
 import { Tabla } from "@/components/ui/tabla/tabla";
 import { ApiError } from "@/service/api";
 import {
   crearPregunta,
+  generarBorradorPregunta,
   listarCompetencias,
   listarFactoresPorCompetencia,
   listarOpcionesRespuesta,
@@ -50,6 +52,10 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
 
   const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  /** [GENERAR CON IA]: la generación tarda varios segundos; al cerrar el modal se cancela. */
+  const [generando, setGenerando] = useState(false);
+  const generacion = useRef<AbortController | null>(null);
+  const ocupado = guardando || generando;
   /** CU 21: tras registrar la pregunta, el modal pregunta si se desea cargar otra. */
   const [creada, setCreada] = useState(false);
 
@@ -80,7 +86,14 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
     };
   }, [abierto, toast]);
 
+  function cancelarGeneracion() {
+    generacion.current?.abort();
+    generacion.current = null;
+    setGenerando(false);
+  }
+
   function limpiarFormulario() {
+    cancelarGeneracion();
     setFactores([]);
     setOpcionSeleccionada(null);
     setCompetenciaId("");
@@ -138,8 +151,56 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
   const sumaPonderaciones = sumarPonderaciones(itemsOpcion, ponderaciones);
   const sumaValida = sumaPonderacionesValida(itemsOpcion, ponderaciones);
 
+  const puedeGenerar = Boolean(factorId && opcionSeleccionada) && !ocupado;
+
+  // El borrador reemplaza nombre, enunciado, descripción y puntajes; el consultor lo revisa y lo
+  // guarda con el alta normal, que vuelve a validar todo. El estado queda como lo eligió.
+  const handleGenerarConIa = async () => {
+    if (!factorId || !opcionSeleccionada) return;
+    const controller = new AbortController();
+    generacion.current = controller;
+    setGenerando(true);
+    try {
+      const borrador = await generarBorradorPregunta(
+        Number(factorId),
+        opcionSeleccionada.id,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setNombre(borrador.nombre);
+      setEnunciado(borrador.enunciado);
+      setDescripcion(borrador.descripcion ?? "");
+      const generadas: Record<number, string> = {};
+      for (const item of opcionSeleccionada.items) {
+        const ponderacion = borrador.ponderaciones.find((p) => p.itemOpcionId === item.id);
+        generadas[item.id] = ponderacion ? String(ponderacion.ponderacion) : "";
+      }
+      setPonderaciones(generadas);
+      toast({
+        title: "Borrador generado",
+        description: "Revisá el nombre, el enunciado y los puntajes antes de guardar la pregunta.",
+      });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiError && error.status === 503) {
+        toast({ title: "Generación con IA no disponible", description: error.message });
+      } else if (error instanceof ApiError && error.status === 422) {
+        toast({ title: "No se pudo generar la pregunta", description: `${error.message} Intentá de nuevo.` });
+      } else {
+        const mensaje = error instanceof Error ? error.message : "No se pudo generar la pregunta.";
+        toast({ title: "No se pudo generar la pregunta", description: mensaje });
+      }
+    } finally {
+      if (generacion.current === controller) {
+        generacion.current = null;
+        setGenerando(false);
+      }
+    }
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (generando) return;
 
     const errores = [
       ...(competenciaId ? [] : [MENSAJES_CAMPO_VACIO.competencia]),
@@ -202,7 +263,7 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
       description={
         creada
           ? undefined
-          : "Seleccioná la competencia, el factor, la opción de respuesta y asigná un puntaje a cada ítem."
+          : "Seleccioná la competencia, el factor y la opción de respuesta, y completá la pregunta o generá un borrador con IA."
       }
       trigger={
         <Button type="button" variant="primary">
@@ -231,7 +292,7 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
               type="submit"
               form="form-alta-pregunta"
               loading={guardando}
-              disabled={guardando || cargandoCatalogos}
+              disabled={ocupado || cargandoCatalogos}
             >
               {guardando ? "Guardando…" : "Guardar"}
             </Button>
@@ -254,7 +315,7 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
                 name="competencia"
                 required
                 value={competenciaId}
-                disabled={guardando}
+                disabled={ocupado}
                 onChange={handleCompetenciaChange}
                 placeholder="Seleccioná una competencia..."
                 options={competencias.map((c) => ({ value: String(c.id), label: c.nombre }))}
@@ -265,11 +326,61 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
                 name="factor"
                 required
                 value={factorId}
-                disabled={!competenciaId || guardando}
+                disabled={!competenciaId || ocupado}
                 onChange={setFactorId}
                 placeholder={competenciaId ? "Seleccioná un factor..." : "Elegí primero una competencia"}
                 options={factores.map((f) => ({ value: String(f.id), label: f.nombre }))}
               />
+            </div>
+
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Select
+                label="Opción de respuesta *"
+                name="opcionRespuesta"
+                required
+                value={opcionRespuestaId}
+                disabled={ocupado}
+                onChange={handleOpcionRespuestaChange}
+                placeholder="Seleccioná una plantilla de respuestas..."
+                options={opciones.map((o) => ({ value: String(o.id), label: o.nombre }))}
+              />
+
+              <Select
+                label="Estado *"
+                name="estado"
+                required
+                value={activa ? "activa" : "inactiva"}
+                disabled={ocupado}
+                onChange={(valor) => setActiva(valor === "activa")}
+                options={[
+                  { value: "activa", label: "Activa" },
+                  { value: "inactiva", label: "Inactiva" },
+                ]}
+              />
+            </div>
+
+            {/* TP1, CU 021: [GENERAR CON IA] completa los datos de la pregunta con un borrador para revisar. */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-border)] pt-4">
+              <div>
+                <h3 className="text-sm font-semibold">Pregunta</h3>
+                <p className="text-xs opacity-75">
+                  {factorId && opcionSeleccionada
+                    ? "Escribila o generá un borrador con IA para revisarlo antes de guardar."
+                    : "Elegí el factor y la opción de respuesta para poder generarla con IA."}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={generando}
+                disabled={!puedeGenerar}
+                onClick={handleGenerarConIa}
+                leadingIcon={generando ? undefined : <IconoIa />}
+              >
+                {generando ? "Generando…" : "Generar con IA"}
+              </Button>
             </div>
 
             <TextField
@@ -279,7 +390,7 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
               required
               value={nombre}
               onChange={setNombre}
-              disabled={guardando}
+              disabled={ocupado}
             />
 
             <TextField
@@ -289,7 +400,7 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
               required
               value={enunciado}
               onChange={setEnunciado}
-              disabled={guardando}
+              disabled={ocupado}
             />
 
             <TextArea
@@ -299,33 +410,9 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
               maxLength={LIMITES_PREGUNTA.descripcion}
               showCount
               value={descripcion}
-              disabled={guardando}
+              disabled={ocupado}
               onChange={setDescripcion}
               placeholder="Descripción opcional para uso interno del consultor..."
-            />
-
-            <Select
-              label="Estado *"
-              name="estado"
-              required
-              value={activa ? "activa" : "inactiva"}
-              disabled={guardando}
-              onChange={(valor) => setActiva(valor === "activa")}
-              options={[
-                { value: "activa", label: "Activa" },
-                { value: "inactiva", label: "Inactiva" },
-              ]}
-            />
-
-            <Select
-              label="Opción de respuesta *"
-              name="opcionRespuesta"
-              required
-              value={opcionRespuestaId}
-              disabled={guardando}
-              onChange={handleOpcionRespuestaChange}
-              placeholder="Seleccioná una plantilla de respuestas..."
-              options={opciones.map((o) => ({ value: String(o.id), label: o.nombre }))}
             />
 
             {opcionSeleccionada && (
@@ -354,7 +441,7 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
                           required
                           aria-label={`Puntaje de ${item.descripcion}`}
                           value={ponderaciones[item.id] ?? ""}
-                          disabled={guardando}
+                          disabled={ocupado}
                           onChange={(e) =>
                             setPonderaciones((prev) => ({ ...prev, [item.id]: e.target.value }))
                           }
