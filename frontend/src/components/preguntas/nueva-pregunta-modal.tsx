@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Modal, Select, Spinner, Stack, TextArea, TextField, useToast } from "react-ui-lib";
+import { IconoIa } from "@/components/ui/icono-ia";
 import { Tabla } from "@/components/ui/tabla/tabla";
 import { ApiError } from "@/service/api";
 import {
@@ -332,7 +333,8 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
               />
             </div>
 
-            <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2">
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Select
                 label="Opción de respuesta *"
                 name="opcionRespuesta"
@@ -344,21 +346,41 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
                 options={opciones.map((o) => ({ value: String(o.id), label: o.nombre }))}
               />
 
-              {/* TP1, CU 021: [GENERAR CON IA] completa el formulario con un borrador para revisar. */}
-              <div className="flex flex-col gap-1">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  loading={generando}
-                  disabled={!puedeGenerar}
-                  onClick={handleGenerarConIa}
-                >
-                  {generando ? "Generando…" : "Generar con IA"}
-                </Button>
-                {!factorId || !opcionSeleccionada ? (
-                  <p className="text-xs opacity-75">Elegí el factor y la opción de respuesta para generar un borrador.</p>
-                ) : null}
+              <Select
+                label="Estado *"
+                name="estado"
+                required
+                value={activa ? "activa" : "inactiva"}
+                disabled={ocupado}
+                onChange={(valor) => setActiva(valor === "activa")}
+                options={[
+                  { value: "activa", label: "Activa" },
+                  { value: "inactiva", label: "Inactiva" },
+                ]}
+              />
+            </div>
+
+            {/* TP1, CU 021: [GENERAR CON IA] completa los datos de la pregunta con un borrador para revisar. */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-border)] pt-4">
+              <div>
+                <h3 className="text-sm font-semibold">Pregunta</h3>
+                <p className="text-xs opacity-75">
+                  {factorId && opcionSeleccionada
+                    ? "Escribila o generá un borrador con IA para revisarlo antes de guardar."
+                    : "Elegí el factor y la opción de respuesta para poder generarla con IA."}
+                </p>
               </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={generando}
+                disabled={!puedeGenerar}
+                onClick={handleGenerarConIa}
+                leadingIcon={generando ? undefined : <IconoIa />}
+              >
+                {generando ? "Generando…" : "Generar con IA"}
+              </Button>
             </div>
 
             <TextField
@@ -391,19 +413,6 @@ export function NuevaPreguntaModal({ onCreada }: { onCreada: () => void }) {
               disabled={ocupado}
               onChange={setDescripcion}
               placeholder="Descripción opcional para uso interno del consultor..."
-            />
-
-            <Select
-              label="Estado *"
-              name="estado"
-              required
-              value={activa ? "activa" : "inactiva"}
-              disabled={ocupado}
-              onChange={(valor) => setActiva(valor === "activa")}
-              options={[
-                { value: "activa", label: "Activa" },
-                { value: "inactiva", label: "Inactiva" },
-              ]}
             />
 
             {opcionSeleccionada && (
