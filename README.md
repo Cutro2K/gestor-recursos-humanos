@@ -169,7 +169,9 @@ Al terminar, JaCoCo deja el reporte de cobertura en `api/target/site/jacoco/inde
 
 ### Generación de preguntas con IA (opcional)
 
-El backend puede generar el **borrador** de una pregunta del banco (nombre, enunciado, descripción y ponderaciones) con un modelo de lenguaje local servido por [Ollama](https://ollama.com), a través de Spring AI. El borrador no se guarda: el consultor lo revisa y lo da de alta con el CU 21, que vuelve a validar todo. Sin Ollama la API arranca y funciona igual; solo falla la generación.
+El botón **Generar con IA** del alta de pregunta (CU 21, [GENERAR CON IA] en el TP1) completa el nombre, el enunciado, la descripción y los puntajes con un **borrador** redactado por un modelo de lenguaje local servido por [Ollama](https://ollama.com), a través de Spring AI. Se habilita al elegir el factor y la opción de respuesta. El borrador no se guarda: el consultor lo revisa y lo guarda con el alta normal, que vuelve a validar todo. Sin Ollama la API arranca y funciona igual; solo falla la generación (el botón muestra "Generación con IA no disponible").
+
+Endpoint: `POST /api/preguntas/borrador` con `{ "factorId", "opcionRespuestaId" }`. Requiere sesión de consultor y devuelve un `PreguntaDTO` sin `id`, con ponderaciones que suman 10. Errores: 401 sin sesión, 404 si el factor o la opción no existen, 422 si el modelo no generó una pregunta válida en `IA_INTENTOS` intentos y 503 si Ollama no responde o no tiene el modelo.
 
 | Modelo | Uso | Memoria aprox. | Tiempo por pregunta* |
 | :--- | :--- | :--- | :--- |
@@ -270,6 +272,7 @@ A continuación se listan los Casos de Uso implementados y sus respectivos endpo
 | **CU 20:** Gestionar preguntas | `GET` | `/api/preguntas` | Lista y filtra las preguntas (competencia, factor, nombre, estado) con paginación. |
 | **CU 22 / CU 23:** Consultar pregunta | `GET` | `/api/preguntas/{id}` | Detalle de una pregunta con sus ponderaciones. |
 | **CU 21:** Dar de alta pregunta | `POST` | `/api/preguntas` | Crea una nueva pregunta para un factor. |
+| **CU 21:** Generar con IA | `POST` | `/api/preguntas/borrador` | Borrador de pregunta redactado por un modelo local (no se guarda). Requiere sesión de consultor. |
 | **CU 22:** Modificar pregunta | `PUT` | `/api/preguntas/{id}` | Actualiza los datos de una pregunta existente. |
 | **CU 23:** Dar de baja pregunta | `DELETE` | `/api/preguntas/{id}` | Baja lógica de una pregunta, con registro de auditoría. |
 | **CU 24:** Gestionar opciones de respuesta | `GET` | `/api/opciones-respuesta` | Lista las opciones de respuesta activas (filtro por nombre). |

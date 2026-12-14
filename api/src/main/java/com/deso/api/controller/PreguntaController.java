@@ -3,9 +3,11 @@ package com.deso.api.controller;
 import com.deso.api.config.OpenApiConfig;
 import com.deso.api.dto.ListadoPreguntaDTO;
 import com.deso.api.dto.PreguntaDTO;
+import com.deso.api.dto.SolicitudBorradorPreguntaDTO;
 import com.deso.api.exception.CredencialesInvalidasException;
 import com.deso.api.security.EmisorTokens;
 import com.deso.api.service.ServicioAutenticacion;
+import com.deso.api.service.ServicioGeneracionPreguntas;
 import com.deso.api.service.ServicioPreguntas;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -43,6 +45,7 @@ import java.util.List;
  *   <li>{@code GET    /api/preguntas} (CU 20): lista y filtra preguntas no eliminadas, paginado.</li>
  *   <li>{@code GET    /api/preguntas/{id}} (CU 22, CU 23): detalle de una pregunta con sus ponderaciones.</li>
  *   <li>{@code POST   /api/preguntas} (CU 21): da de alta una pregunta.</li>
+ *   <li>{@code POST   /api/preguntas/borrador} (CU 21, [GENERAR CON IA]): genera un borrador sin guardarlo.</li>
  *   <li>{@code PUT    /api/preguntas/{id}} (CU 22): modifica datos y ponderaciones (el factor no cambia).</li>
  *   <li>{@code DELETE /api/preguntas/{id}} (CU 23): baja lógica con registro de auditoría.</li>
  * </ul>
@@ -53,10 +56,14 @@ import java.util.List;
 public class PreguntaController {
 
     private final ServicioPreguntas servicioPreguntas;
+    private final ServicioGeneracionPreguntas servicioGeneracion;
     private final EmisorTokens emisorTokens;
 
-    public PreguntaController(ServicioPreguntas servicioPreguntas, EmisorTokens emisorTokens) {
+    public PreguntaController(ServicioPreguntas servicioPreguntas,
+                              ServicioGeneracionPreguntas servicioGeneracion,
+                              EmisorTokens emisorTokens) {
         this.servicioPreguntas = servicioPreguntas;
+        this.servicioGeneracion = servicioGeneracion;
         this.emisorTokens = emisorTokens;
     }
 
@@ -115,6 +122,27 @@ public class PreguntaController {
         return ResponseEntity.created(location).body(creada);
     }
 
+    @Operation(summary = "Generar borrador con IA",
+            description = "Redacta con un modelo de lenguaje local el nombre, enunciado, descripción y ponderaciones "
+                    + "de una pregunta para el factor y la opción de respuesta indicados. No guarda nada: el consultor "
+                    + "revisa el borrador y lo da de alta con POST /api/preguntas.")
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_AUTH)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Borrador generado (sin ID, ponderaciones que suman 10)"),
+            @ApiResponse(responseCode = "400", description = "Falta el factor o la opción de respuesta"),
+            @ApiResponse(responseCode = "401", description = "Sesión de consultor requerida"),
+            @ApiResponse(responseCode = "404", description = "Factor u opción de respuesta no encontrados o eliminados"),
+            @ApiResponse(responseCode = "422", description = "El modelo no generó una pregunta válida en los intentos configurados"),
+            @ApiResponse(responseCode = "503", description = "El servidor del modelo (Ollama) no está disponible")
+    })
+    @PostMapping(value = "/borrador", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public PreguntaDTO generarBorrador(
+            @Valid @RequestBody SolicitudBorradorPreguntaDTO request,
+            @Parameter(hidden = true) @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
+        exigirConsultor(accessToken);
+        return servicioGeneracion.generarBorrador(request.getFactorId(), request.getOpcionRespuestaId());
+    }
+
     @Operation(summary = "Modificar pregunta", description = "Actualiza los datos, opción de respuesta, estado y ponderaciones de una pregunta existente.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Pregunta actualizada"),
@@ -141,10 +169,14 @@ public class PreguntaController {
     public ResponseEntity<Void> eliminar(
             @PathVariable @Positive(message = "El ID de la pregunta debe ser positivo.") Long id,
             @Parameter(hidden = true) @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
-        EmisorTokens.DatosAccess datos = emisorTokens.leerAccess(accessToken)
-                .filter(d -> ServicioAutenticacion.ROL_CONSULTOR.equals(d.rol()))
-                .orElseThrow(() -> new CredencialesInvalidasException("La sesión no es válida o venció"));
+        EmisorTokens.DatosAccess datos = exigirConsultor(accessToken);
         servicioPreguntas.eliminarLogicamente(id, datos.sujetoId());
         return ResponseEntity.noContent().build();
+    }
+
+    private EmisorTokens.DatosAccess exigirConsultor(String accessToken) {
+        return emisorTokens.leerAccess(accessToken)
+                .filter(d -> ServicioAutenticacion.ROL_CONSULTOR.equals(d.rol()))
+                .orElseThrow(() -> new CredencialesInvalidasException("La sesión no es válida o venció"));
     }
 }

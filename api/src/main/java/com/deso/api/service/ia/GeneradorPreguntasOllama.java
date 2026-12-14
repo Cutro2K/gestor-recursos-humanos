@@ -1,5 +1,6 @@
 package com.deso.api.service.ia;
 
+import com.deso.api.exception.GeneracionIaNoDisponibleException;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Component;
  *   <li>se pasa el esquema JSON de {@link PromptPreguntas#esquema} como formato estructurado, así
  *       el modelo solo puede devolver un JSON con esos campos.</li>
  * </ul>
+ * Si Ollama no responde o no tiene el modelo, lanza {@link GeneracionIaNoDisponibleException}
+ * (HTTP 503).
  */
 @Component
 public class GeneradorPreguntasOllama implements GeneradorPreguntas {
@@ -30,13 +33,20 @@ public class GeneradorPreguntasOllama implements GeneradorPreguntas {
 
     @Override
     public PreguntaGenerada generar(SolicitudPregunta solicitud) {
-        String json = chatClient.prompt()
-                .messages(new SystemMessage(PromptPreguntas.SISTEMA), new UserMessage(PromptPreguntas.usuario(solicitud)))
-                .options(OllamaChatOptions.builder()
-                        .disableThinking()
-                        .format(PromptPreguntas.esquema(solicitud.items())))
-                .call()
-                .content();
+        String json;
+        try {
+            json = chatClient.prompt()
+                    .messages(new SystemMessage(PromptPreguntas.SISTEMA), new UserMessage(PromptPreguntas.usuario(solicitud)))
+                    .options(OllamaChatOptions.builder()
+                            .disableThinking()
+                            .format(PromptPreguntas.esquema(solicitud.items())))
+                    .call()
+                    .content();
+        } catch (RuntimeException e) {
+            // Ollama apagado, inaccesible o sin el modelo descargado: no es un error del pedido.
+            throw new GeneracionIaNoDisponibleException(
+                    "No se pudo conectar con el modelo de lenguaje. Verifique que Ollama esté en ejecución y tenga el modelo descargado.", e);
+        }
         try {
             return JsonParser.fromJson(json, PreguntaGenerada.class);
         } catch (RuntimeException e) {

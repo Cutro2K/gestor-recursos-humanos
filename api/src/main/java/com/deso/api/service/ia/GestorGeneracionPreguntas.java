@@ -13,6 +13,7 @@ import com.deso.api.model.entity.ItemOpcion;
 import com.deso.api.model.entity.OpcionRespuesta;
 import com.deso.api.model.entity.Pregunta;
 import com.deso.api.model.entity.PreguntaItemOpcion;
+import com.deso.api.service.ServicioGeneracionPreguntas;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +47,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @Transactional(readOnly = true)
-public class GestorGeneracionPreguntas {
+public class GestorGeneracionPreguntas implements ServicioGeneracionPreguntas {
 
     static final int LARGO_NOMBRE = 50;
     static final int LARGO_ENUNCIADO = 255;
@@ -85,6 +86,7 @@ public class GestorGeneracionPreguntas {
      * @throws ReglaNegocioException                si la opción no tiene ítems o el modelo no
      *                                              generó una pregunta válida en ningún intento
      */
+    @Override
     public PreguntaDTO generarBorrador(Long factorId, Long opcionRespuestaId) {
         Factor factor = obtenerFactorVigente(factorId);
         OpcionRespuesta opcion = obtenerOpcionVigente(opcionRespuestaId);

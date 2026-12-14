@@ -8,7 +8,10 @@ import com.deso.api.model.entity.Consultor;
 import com.deso.api.model.entity.Factor;
 import com.deso.api.model.enums.TipoCompetencia;
 import com.deso.api.security.EmisorTokens;
+import com.deso.api.exception.GeneracionIaNoDisponibleException;
 import com.deso.api.service.GestorAutenticacion;
+import com.deso.api.service.ia.GeneradorPreguntas;
+import com.deso.api.service.ia.PreguntaGenerada;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,6 +35,9 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:preguntas-controller-tests",
@@ -67,6 +74,10 @@ class PreguntaControllerTests {
 
     @Autowired
     private JsonMapper json;
+
+    /** Reemplaza a Ollama: los tests no dependen de un modelo de lenguaje en ejecución. */
+    @MockitoBean
+    private GeneradorPreguntas generadorPreguntas;
 
     private Competencia competencia;
     private Factor factor;
@@ -213,6 +224,73 @@ class PreguntaControllerTests {
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(json.readTree(response.body()).path("erroresValidacion").has("descripcion")).isTrue();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM pregunta", Long.class)).isZero();
+    }
+
+    // ---------------------------------------------------------------- CU 21: [GENERAR CON IA]
+
+    @Test
+    void postBorradorDevuelveLaPreguntaGeneradaSinGuardarlaYConPonderacionesQueSumanDiez() throws Exception {
+        when(generadorPreguntas.generar(any())).thenReturn(new PreguntaGenerada(
+                "Alcance del proyecto", "¿La WBS descompone el alcance en entregables?", "Mide la noción de WBS.",
+                Map.of("Verdadero", new BigDecimal("3"), "Falso", new BigDecimal("1"))));
+
+        HttpResponse<String> response = enviar("POST", "/borrador", solicitudBorrador(), tokenConsultor());
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode nodo = json.readTree(response.body());
+        assertThat(nodo.path("id").isNull()).isTrue();
+        assertThat(nodo.path("factorId").asLong()).isEqualTo(factor.getId());
+        assertThat(nodo.path("competenciaId").asLong()).isEqualTo(competencia.getId());
+        assertThat(nodo.path("opcionRespuestaId").asLong()).isEqualTo(opcionRespuestaId);
+        assertThat(nodo.path("nombre").asString()).isEqualTo("Alcance del proyecto");
+        JsonNode ponderaciones = nodo.path("ponderaciones");
+        assertThat(ponderaciones.get(0).path("itemOpcionId").asLong()).isEqualTo(itemVerdaderoId);
+        assertThat(ponderaciones.get(0).path("ponderacion").decimalValue()).isEqualByComparingTo("7.5");
+        assertThat(ponderaciones.get(1).path("ponderacion").decimalValue()).isEqualByComparingTo("2.5");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM pregunta", Long.class)).isZero();
+    }
+
+    @Test
+    void postBorradorSinSesionDevuelve401SinLlamarAlModelo() throws Exception {
+        assertThat(enviar("POST", "/borrador", solicitudBorrador()).statusCode()).isEqualTo(401);
+        verifyNoInteractions(generadorPreguntas);
+    }
+
+    @Test
+    void postBorradorDevuelve400SiFaltanFactorUOpcion() throws Exception {
+        HttpResponse<String> response = enviar("POST", "/borrador", "{}", tokenConsultor());
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        JsonNode errores = json.readTree(response.body()).path("erroresValidacion");
+        assertThat(errores.has("factorId")).isTrue();
+        assertThat(errores.has("opcionRespuestaId")).isTrue();
+    }
+
+    @Test
+    void postBorradorDevuelve404SiElFactorNoExiste() throws Exception {
+        String body = solicitudBorrador().replace("\"factorId\": " + factor.getId(), "\"factorId\": 9999");
+        assertThat(enviar("POST", "/borrador", body, tokenConsultor()).statusCode()).isEqualTo(404);
+        verifyNoInteractions(generadorPreguntas);
+    }
+
+    @Test
+    void postBorradorDevuelve503SiElModeloNoEstaDisponible() throws Exception {
+        when(generadorPreguntas.generar(any())).thenThrow(
+                new GeneracionIaNoDisponibleException("No se pudo conectar con el modelo de lenguaje.", null));
+
+        HttpResponse<String> response = enviar("POST", "/borrador", solicitudBorrador(), tokenConsultor());
+
+        assertThat(response.statusCode()).isEqualTo(503);
+        assertThat(json.readTree(response.body()).path("message").asString())
+                .contains("No se pudo conectar con el modelo");
+    }
+
+    @Test
+    void postBorradorDevuelve422SiElModeloNoCumpleLasReglasEnNingunIntento() throws Exception {
+        when(generadorPreguntas.generar(any())).thenReturn(
+                new PreguntaGenerada("", "", null, Map.of()));
+
+        assertThat(enviar("POST", "/borrador", solicitudBorrador(), tokenConsultor()).statusCode()).isEqualTo(422);
     }
 
     // ---------------------------------------------------------------- CU 20: listado y detalle
@@ -486,6 +564,20 @@ class PreguntaControllerTests {
     /** Agrega un campo JSON (p. ej. {@code "activa": false}) antes de las ponderaciones. */
     private String conCampo(String payload, String campo) {
         return payload.replace("\"ponderaciones\": [", campo + ",\n    \"ponderaciones\": [");
+    }
+
+    private String solicitudBorrador() {
+        return """
+                {"factorId": %d, "opcionRespuestaId": %d}
+                """.formatted(factor.getId(), opcionRespuestaId);
+    }
+
+    private String tokenConsultor() {
+        Consultor consultor = consultorDAO.guardar(new Consultor(
+                null, "consultor_ia", "Ana", "Gómez", "ia@capitalhumano.test", true,
+                LocalDateTime.of(2026, 4, 1, 9, 0)));
+        return emisorTokens.emitirAccess(
+                String.valueOf(consultor.getId()), GestorAutenticacion.ROL_CONSULTOR, Instant.now().plusSeconds(300));
     }
 
     private HttpResponse<String> enviar(String metodo, String sufijo, String cuerpo) throws Exception {
