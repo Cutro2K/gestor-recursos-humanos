@@ -17,6 +17,12 @@ export type CompetenciaPuesto = {
   evaluable: boolean;
 };
 
+/** Clave de ingreso de un candidato, generada en el paso 11 antes de guardar la evaluación. */
+export type ClaveIngreso = {
+  candidatoId: number;
+  claveIngreso: string;
+};
+
 export type CredencialCuestionario = {
   candidatoId: number;
   apellido: string;
@@ -118,13 +124,22 @@ export async function verificarCandidatos(candidatoIds: number[], signal?: Abort
   });
 }
 
-export async function evaluarCandidatos(
-  puestoId: number,
-  candidatoIds: number[],
-): Promise<EvaluacionResultado> {
+/** Paso 11: el sistema genera una clave por candidato para mostrarla antes de Finalizar; no guarda nada. */
+export async function generarClaves(candidatoIds: number[], signal?: AbortSignal): Promise<ClaveIngreso[]> {
+  return (
+    (await apiRequest<ClaveIngreso[]>("evaluaciones/claves", {
+      method: "POST",
+      json: { candidatoIds },
+      signal,
+    })) ?? []
+  );
+}
+
+/** Pasos 12 y 13: guarda la evaluación con las claves que el actor vio en el paso 11. */
+export async function evaluarCandidatos(puestoId: number, claves: ClaveIngreso[]): Promise<EvaluacionResultado> {
   const resultado = await apiRequest<EvaluacionResultado>("evaluaciones", {
     method: "POST",
-    json: { puestoId, candidatoIds },
+    json: { puestoId, claves },
   });
   if (!resultado) throw new Error("No recibimos el resultado de la evaluación.");
   return resultado;

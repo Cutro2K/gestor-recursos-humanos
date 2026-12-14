@@ -3,6 +3,7 @@ package com.deso.api.controller;
 import com.deso.api.config.OpenApiConfig;
 import com.deso.api.dto.ArchivoDTO;
 import com.deso.api.dto.CandidatosAEvaluarDTO;
+import com.deso.api.dto.ClaveIngresoDTO;
 import com.deso.api.dto.CompetenciaPuestoDTO;
 import com.deso.api.dto.EvaluacionDTO;
 import com.deso.api.dto.EvaluacionResultadoDTO;
@@ -48,7 +49,8 @@ import java.util.List;
  * - GET  /api/evaluaciones/puestos                       (CU 25, paso 8): puestos que se pueden elegir.
  * - GET  /api/evaluaciones/puestos/{id}/competencias     (CU 25, paso 9 / 9.A): competencias, ponderación y si son evaluables.
  * - POST /api/evaluaciones/verificacion-candidatos       (CU 25, paso 6 / 6.A): 204 o 409 si alguno tiene un cuestionario abierto.
- * - POST /api/evaluaciones                               (CU 25, pasos 12–13): genera la evaluación y las claves de ingreso.
+ * - POST /api/evaluaciones/claves                        (CU 25, paso 11): genera las claves de ingreso sin guardarlas.
+ * - POST /api/evaluaciones                               (CU 25, pasos 12–13): guarda la evaluación con las claves del paso 11.
  * - GET  /api/evaluaciones/{id}/claves                   (CU 25, pasos 15–17): exporta las claves a Excel (.xls).
  * - GET  /api/evaluaciones/{id}/orden-merito             (CU 28): calcula y emite el orden de mérito de la evaluación.
  *
@@ -114,14 +116,30 @@ public class EvaluacionController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Evaluar candidatos", description = "Genera la evaluación congelando el modelo del puesto y creando los cuestionarios con clave única.")
+    @Operation(summary = "Generar claves de ingreso", description = "Genera una clave única por candidato para mostrarla antes de Finalizar. No guarda nada.")
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_AUTH)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Claves generadas"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos"),
+            @ApiResponse(responseCode = "401", description = "Sesión de consultor requerida")
+    })
+    @PostMapping(value = "/claves", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public List<ClaveIngresoDTO> generarClaves(
+            @Valid @RequestBody CandidatosAEvaluarDTO datos,
+            @Parameter(hidden = true) @CookieValue(name = AuthController.COOKIE_ACCESS, required = false) String accessToken) {
+        consultorEnSesion(accessToken);
+        return servicioEvaluacion.generarClaves(datos.candidatoIds());
+    }
+
+    @Operation(summary = "Evaluar candidatos", description = "Guarda la evaluación congelando el modelo del puesto y creando los cuestionarios con las claves generadas en el paso 11.")
     @SecurityRequirement(name = OpenApiConfig.ESQUEMA_COOKIE_AUTH)
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Evaluación generada"),
             @ApiResponse(responseCode = "400", description = "Datos inválidos"),
             @ApiResponse(responseCode = "401", description = "Sesión de consultor requerida"),
             @ApiResponse(responseCode = "404", description = "Puesto o candidatos no encontrados"),
-            @ApiResponse(responseCode = "409", description = "Candidatos con cuestionario abierto o puesto no evaluable")
+            @ApiResponse(responseCode = "409", description = "Candidatos con cuestionario abierto, puesto no evaluable o clave ya en uso"),
+            @ApiResponse(responseCode = "422", description = "Claves de ingreso inválidas, repetidas o faltantes")
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EvaluacionResultadoDTO> evaluarCandidatos(

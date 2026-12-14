@@ -229,7 +229,11 @@ class CuestionarioControllerTests {
                 .header("Cookie", AuthController.COOKIE_ACCESS + "=" + tokenConsultor)
                 .header("Accept", "application/json")
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"puestoId\":1,\"candidatoIds\":[10,20]}"))
+                .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"puestoId":1,"claves":[
+                          {"candidatoId":10,"claveIngreso":"CU26AB23"},
+                          {"candidatoId":20,"claveIngreso":"CU26CD45"}]}
+                        """))
                 .build(), HttpResponse.BodyHandlers.ofString());
         assertThat(creada.statusCode()).isEqualTo(201);
         return jdbc.queryForObject("select id from cuestionario where candidato_id = ?", Long.class, candidatoId);

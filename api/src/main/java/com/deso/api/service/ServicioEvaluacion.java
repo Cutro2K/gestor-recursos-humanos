@@ -1,6 +1,7 @@
 package com.deso.api.service;
 
 import com.deso.api.dto.ArchivoDTO;
+import com.deso.api.dto.ClaveIngresoDTO;
 import com.deso.api.dto.CompetenciaPuestoDTO;
 import com.deso.api.dto.EvaluacionDTO;
 import com.deso.api.dto.EvaluacionResultadoDTO;
@@ -35,6 +36,14 @@ public interface ServicioEvaluacion {
      * @param candidatoIds colección de identificadores de candidatos a validar.
      */
     void verificarCandidatos(Collection<Long> candidatoIds);
+
+    /**
+     * Genera una clave de ingreso única para cada candidato, sin guardarla (CU 25, paso 11).
+     *
+     * @param candidatoIds identificadores de los candidatos a evaluar.
+     * @return una clave por candidato, en el orden recibido y sin repetir candidatos.
+     */
+    List<ClaveIngresoDTO> generarClaves(Collection<Long> candidatoIds);
 
     /**
      * Genera la evaluación congelando el modelo del puesto y creando los cuestionarios de acceso.
